@@ -17,6 +17,7 @@ def render_html(
     result: DashboardResult,
     output_path: Path | None = None,
     open_browser: bool = False,
+    config=None,
 ) -> Path:
     if output_path is None:
         output_path = Path.home() / "ai-usage-dashboard.html"
@@ -24,7 +25,7 @@ def render_html(
     env = Environment(loader=FileSystemLoader(str(TEMPLATE_DIR)), autoescape=False)
     template = env.get_template("dashboard.html")
 
-    data = _build_template_data(result)
+    data = _build_template_data(result, config)
     data_json = safe_json_for_html(data)
 
     html = template.render(data_json=data_json)
@@ -32,12 +33,16 @@ def render_html(
     output_path.write_text(html, encoding="utf-8")
 
     if open_browser:
-        webbrowser.open(output_path.as_uri())
+        try:
+            webbrowser.open(output_path.as_uri())
+        except Exception:
+            import sys
+            print(f"Could not open browser. Dashboard saved to: {output_path}", file=sys.stderr)
 
     return output_path
 
 
-def _build_template_data(result: DashboardResult) -> dict:
+def _build_template_data(result: DashboardResult, config=None) -> dict:
     """Build the nested dict structure the legacy dashboard JS expects.
 
     The template JS was written for the old single-file format with arrays
@@ -242,15 +247,16 @@ def _build_template_data(result: DashboardResult) -> dict:
             "generated_at": result.generated_at.isoformat().replace("+00:00", "Z"),
             "warnings": result.warnings,
             "billing_assumptions": {
-                "copilot_enterprise_seat_usd_per_month": 39.0,
-                "copilot_premium_request_usd": 0.04,
-                "copilot_enterprise_included_requests_per_month": 1000.0,
-                "copilot_gpt54_xhigh_multiplier_assumption": 50.0,
+                "copilot_enterprise_seat_usd_per_month": config.copilot_enterprise_seat_usd_per_month if config else 39.0,
+                "copilot_premium_request_usd": config.copilot_premium_request_usd if config else 0.04,
+                "copilot_enterprise_included_requests_per_month": config.copilot_included_requests_per_month if config else 1000.0,
+                "copilot_gpt54_xhigh_multiplier_assumption": config.copilot_gpt54_xhigh_multiplier if config else 50.0,
                 "claude_detected_model": claude_model,
                 "claude_in_rate_usd_per_mtok": claude_in_rate,
                 "claude_out_rate_usd_per_mtok": claude_out_rate,
                 "usd_inr_avg_30d": fx_rate,
                 "usd_inr_source": "computed",
+                "local_currency": config.local_currency if config else "USD",
             },
             "notes": [],
         },

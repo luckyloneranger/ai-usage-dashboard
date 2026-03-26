@@ -26,11 +26,13 @@ def run_pipeline(
     overrides = overrides or {}
     warnings: list[str] = []
 
-    # Fetch FX rate (returns a float directly)
-    fx_rate = fetch_fx_rate(
+    fx_info = fetch_fx_rate(
         config.local_currency,
         fallback=config.fx_fallback_rate,
     )
+    fx_rate = fx_info["rate"]
+    if fx_info.get("used_fallback"):
+        warnings.append(f"Using fallback FX rate for {config.local_currency}: {fx_rate}")
 
     # Collect from each provider
     results: list[ProviderResult] = []

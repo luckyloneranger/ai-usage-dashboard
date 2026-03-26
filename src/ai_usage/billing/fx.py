@@ -11,10 +11,10 @@ def fetch_fx_rate(
     target_currency: str,
     fallback: float,
     timeout: float = 10.0,
-) -> float:
-    """Fetch 30-day average USD->target rate. Returns the rate as a float."""
+) -> dict:
+    """Fetch 30-day average USD->target rate. Returns dict with rate + metadata."""
     if target_currency.upper() == "USD":
-        return 1.0
+        return {"rate": 1.0, "source": "identity", "used_fallback": False}
 
     now = datetime.now(timezone.utc)
     end_date = (now - timedelta(days=1)).date()
@@ -27,14 +27,9 @@ def fetch_fx_rate(
     try:
         with urlopen(url, timeout=timeout) as response:
             payload = json.loads(response.read().decode("utf-8"))
-        values = [
-            day[currency]
-            for day in payload.get("rates", {}).values()
-            if currency in day
-        ]
+        values = [day[currency] for day in payload.get("rates", {}).values() if currency in day]
         if values:
-            return sum(values) / len(values)
+            return {"rate": sum(values) / len(values), "source": "frankfurter.app", "used_fallback": False}
     except Exception:
         pass
-
-    return fallback
+    return {"rate": fallback, "source": "fallback", "used_fallback": True}

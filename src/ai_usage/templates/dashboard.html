@@ -360,7 +360,9 @@ function fmt(n) {
 }
 function fmtUSD(n){if(typeof n!=='number')return'\u2014';return n.toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:0});}
 function fmtUSD2(n){if(typeof n!=='number')return'\u2014';return n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
-function fmtINR(n){if(typeof n!=='number')return'\u2014';return n.toLocaleString('en-IN',{minimumFractionDigits:0,maximumFractionDigits:0});}
+const CURR_SYMBOLS={USD:'$',EUR:'\u20ac',GBP:'\u00a3',INR:'\u20b9',JPY:'\u00a5',CAD:'CA$',AUD:'A$',CHF:'CHF',CNY:'\u00a5',KRW:'\u20a9',BRL:'R$'};
+function localSym(){return CURR_SYMBOLS[(DATA.metadata.billing_assumptions||{}).local_currency||'USD']||(DATA.metadata.billing_assumptions||{}).local_currency||'$';}
+function fmtLocal(n){if(typeof n!=='number')return'\u2014';return n.toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0});}
 function fmtTok(n){if(typeof n!=='number')return'\u2014';if(n>=1e9)return(n/1e9).toFixed(2)+'B';if(n>=1e6)return(n/1e6).toFixed(1)+'M';if(n>=1e3)return(n/1e3).toFixed(1)+'K';return n.toLocaleString();}
 function ml(s){const p=s.split('-');if(p.length===2){const m=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return m[parseInt(p[1])-1]+' \u2019'+p[0].slice(2);}return s;}
 function sl(s){return s==='month'?'This Month':s==='year'?'YTD':s==='all'?'All Time':s;}
@@ -399,7 +401,7 @@ function render(){
                     <div class="eyebrow">Local AI Telemetry</div>
                     <h1>AI Usage</h1>
                     <div class="subtitle">Billing, session, token, and code-generation estimates built from local Copilot and Claude caches.</div>
-                    <span class="meta">${gs} &middot; $1=\u20b9${ba.usd_inr_avg_30d.toFixed(1)} &middot; Claude ${modelName(detectedModel)}${recentModels?' &middot; Copilot models: '+recentModels:''}</span>
+                    <span class="meta">${gs} &middot; $1=${localSym()}${ba.usd_inr_avg_30d.toFixed(1)} &middot; Claude ${modelName(detectedModel)}${recentModels?' &middot; Copilot models: '+recentModels:''}</span>
                 </div>
                 <div class="topbar-right">
                     <div class="control-cluster">
@@ -431,7 +433,7 @@ function render(){
                             <div class="sub">${fmt(allCombS.total_sessions)} sessions</div>
                         </div>
                         <div class="hero-cost-col">
-                            <div class="big inr">\u20b9${fmtINR(allB.total_inr_est)}</div>
+                            <div class="big inr">${localSym()}${fmtLocal(allB.total_inr_est)}</div>
                             <div class="sub">${allClaudeS.active_days||0}d active</div>
                         </div>
                     </div>
@@ -444,12 +446,12 @@ function render(){
         <div class="hero-cell">
           <div class="lbl">Opus Cost</div>
           <div class="big opus">$${fmtUSD(allB.claude_usd_est)}</div>
-          <div class="sub">\u20b9${fmtINR(allB.claude_usd_est * ba.usd_inr_avg_30d)} &middot; ${fmt(allClaudeS.sessions)} sess &middot; ${(ba.claude_detected_model||'opus').replace('claude-','').split('-').slice(0,2).join('-')}</div>
+          <div class="sub">${localSym()}${fmtLocal(allB.claude_usd_est * ba.usd_inr_avg_30d)} &middot; ${fmt(allClaudeS.sessions)} sess &middot; ${(ba.claude_detected_model||'opus').replace('claude-','').split('-').slice(0,2).join('-')}</div>
         </div>
         <div class="hero-cell">
           <div class="lbl">Copilot Cost</div>
           <div class="big gpt">$${fmtUSD(allB.copilot_usd_est)}</div>
-                    <div class="sub">\u20b9${fmtINR(allB.copilot_usd_est * ba.usd_inr_avg_30d)} &middot; ${fmt(allCopilotS.sessions)} sess &middot; ${primaryCopilotModel.split('-').slice(0,3).join('-')||'?'}</div>
+                    <div class="sub">${localSym()}${fmtLocal(allB.copilot_usd_est * ba.usd_inr_avg_30d)} &middot; ${fmt(allCopilotS.sessions)} sess &middot; ${primaryCopilotModel.split('-').slice(0,3).join('-')||'?'}</div>
         </div>
       </div>
 
@@ -462,7 +464,7 @@ function render(){
             <div class="bill-card copilot">
               <div class="provider">Copilot</div>
               <div class="amount">$${fmtUSD2(copB.total_usd_est)}</div>
-              <div class="inr">\u20b9${fmtINR(copB.total_inr_est)}</div>
+              <div class="inr">${localSym()}${fmtLocal(copB.total_inr_est)}</div>
               <div class="details">
                 <div class="row"><span class="k">Seat</span><span class="v">$${fmtUSD2(copB.seat_usd_est)}</span></div>
                 <div class="row"><span class="k">Overage</span><span class="v">$${fmtUSD2(copB.overage_usd_est)}</span></div>
@@ -473,7 +475,7 @@ function render(){
             <div class="bill-card claude">
               <div class="provider">Claude</div>
               <div class="amount">$${fmtUSD2(claB.total_usd_est)}</div>
-              <div class="inr">\u20b9${fmtINR(claB.total_inr_est)}</div>
+              <div class="inr">${localSym()}${fmtLocal(claB.total_inr_est)}</div>
               <div class="details">
                 <div class="row"><span class="k">Input</span><span class="v">${fmtTok(claB.est_input_tokens)}</span></div>
                 <div class="row"><span class="k">Output</span><span class="v">${fmtTok(claB.est_output_tokens)}</span></div>
@@ -484,7 +486,7 @@ function render(){
             <div class="bill-card total">
               <div class="provider">Combined</div>
               <div class="amount">$${fmtUSD2(comB.total_usd_est)}</div>
-              <div class="inr">\u20b9${fmtINR(comB.total_inr_est)}</div>
+              <div class="inr">${localSym()}${fmtLocal(comB.total_inr_est)}</div>
               <div class="details">
                 <div class="row"><span class="k">Copilot</span><span class="v">${cpPct.toFixed(0)}%</span></div>
                 <div class="row"><span class="k">Claude</span><span class="v">${clPct.toFixed(0)}%</span></div>
@@ -541,7 +543,7 @@ function render(){
             <div style="display:flex;flex-direction:column;gap:4px;">
               ${(d.combined.monthly||[]).map(r=>{
                 const bill=fs(d.combined.billing_monthly||[],r.scope);
-                return '<div style="display:grid;grid-template-columns:56px repeat(5,1fr);gap:8px;font-family:DM Mono,monospace;font-size:10px;padding:4px 0;border-bottom:1px solid var(--border);align-items:center;"><span style="color:var(--text-2)">'+ml(r.scope)+'</span><span style="color:var(--orange)">'+fmtTok(r.copilot_output_tokens)+'</span><span style="color:var(--violet)">'+fmtTok(r.claude_tokens)+'</span><span style="color:var(--text-2)">'+fmt(r.total_sessions)+' sess</span><span style="color:var(--text-1);font-weight:500">$'+fmtUSD(bill.total_usd_est)+'</span><span style="color:var(--text-3)">\u20b9'+fmtINR(bill.total_inr_est)+'</span></div>';
+                return '<div style="display:grid;grid-template-columns:56px repeat(5,1fr);gap:8px;font-family:DM Mono,monospace;font-size:10px;padding:4px 0;border-bottom:1px solid var(--border);align-items:center;"><span style="color:var(--text-2)">'+ml(r.scope)+'</span><span style="color:var(--orange)">'+fmtTok(r.copilot_output_tokens)+'</span><span style="color:var(--violet)">'+fmtTok(r.claude_tokens)+'</span><span style="color:var(--text-2)">'+fmt(r.total_sessions)+' sess</span><span style="color:var(--text-1);font-weight:500">$'+fmtUSD(bill.total_usd_est)+'</span><span style="color:var(--text-3)">${localSym()}'+fmtLocal(bill.total_inr_est)+'</span></div>';
               }).join('')}
             </div>
           </div>

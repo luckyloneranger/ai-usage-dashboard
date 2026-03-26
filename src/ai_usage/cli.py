@@ -53,7 +53,7 @@ def main(
         click.echo(f"CSV files written to: {out}", err=True)
     elif html:
         from ai_usage.output.html import render_html
-        path = render_html(result, open_browser=not no_open)
+        path = render_html(result, open_browser=not no_open, config=cfg)
         click.echo(f"Dashboard written to: {path}", err=True)
     else:
         from ai_usage.output.terminal import render_terminal

@@ -33,11 +33,12 @@ def test_detect_none():
 
 
 def test_fx_fallback():
-    rate = fetch_fx_rate("XYZ", fallback=42.0, timeout=0.001)
-    # Unknown currency or timeout → fallback
-    assert rate == 42.0
+    result = fetch_fx_rate("XYZ", fallback=42.0, timeout=0.001)
+    assert result["rate"] == 42.0
+    assert result["used_fallback"] is True
 
 
 def test_fx_usd_to_usd():
-    rate = fetch_fx_rate("USD", fallback=1.0)
-    assert rate == 1.0
+    result = fetch_fx_rate("USD", fallback=1.0)
+    assert result["rate"] == 1.0
+    assert result["used_fallback"] is False
