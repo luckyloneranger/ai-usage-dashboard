@@ -40,7 +40,7 @@ def test_month_key():
 def test_scope_names_current_month(monkeypatch):
     import ai_usage.helpers as h
     fake_now = datetime(2026, 3, 26, tzinfo=timezone.utc)
-    monkeypatch.setattr(h, "NOW", fake_now)
+    monkeypatch.setattr(h, "get_now", lambda: fake_now)
     ts = datetime(2026, 3, 10, tzinfo=timezone.utc)
     names = scope_names(ts)
     assert "all" in names
@@ -51,7 +51,7 @@ def test_scope_names_current_month(monkeypatch):
 def test_scope_names_past_year(monkeypatch):
     import ai_usage.helpers as h
     fake_now = datetime(2026, 3, 26, tzinfo=timezone.utc)
-    monkeypatch.setattr(h, "NOW", fake_now)
+    monkeypatch.setattr(h, "get_now", lambda: fake_now)
     ts = datetime(2025, 6, 10, tzinfo=timezone.utc)
     names = scope_names(ts)
     assert names == ["all"]

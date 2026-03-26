@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import os
 import sys
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Optional
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -47,45 +49,55 @@ class Config:
 
     # Claude billing
     claude_output_input_ratio: float = 0.12
-    claude_input_usd_per_mtok: float | None = None
-    claude_output_usd_per_mtok: float | None = None
+    claude_input_usd_per_mtok: Optional[float] = None
+    claude_output_usd_per_mtok: Optional[float] = None
 
     # Runtime (set by CLI, not from config file)
-    scope: str | None = None
+    scope: Optional[str] = None
     output_format: str = "terminal"
-    output_path: str | None = None
+    output_path: Optional[str] = None
     no_open: bool = False
 
 
 def load_config(
-    config_path: Path | None = None,
-    cli_overrides: dict | None = None,
+    config_path: Optional[Path] = None,
+    cli_overrides: Optional[dict] = None,
 ) -> Config:
     """Load config with priority: cli_overrides > env vars > TOML file > defaults."""
     cfg = Config()
     path = config_path or DEFAULT_CONFIG_PATH
 
     # Layer 1: TOML file
-    if path.exists() and tomllib is not None:
-        with open(path, "rb") as f:
-            data = tomllib.load(f)
-        general = data.get("general", {})
-        copilot = data.get("copilot", {})
-        claude = data.get("claude", {})
-        _apply_section(cfg, general, {
-            "local_currency": str, "fx_fallback_rate": float, "providers": list,
-        })
-        _apply_section(cfg, copilot, {
-            "enterprise_seat_usd_per_month": ("copilot_enterprise_seat_usd_per_month", float),
-            "premium_request_usd": ("copilot_premium_request_usd", float),
-            "included_requests_per_month": ("copilot_included_requests_per_month", float),
-            "gpt54_xhigh_multiplier": ("copilot_gpt54_xhigh_multiplier", float),
-        })
-        _apply_section(cfg, claude, {
-            "output_input_ratio": ("claude_output_input_ratio", float),
-            "input_usd_per_mtok": ("claude_input_usd_per_mtok", float),
-            "output_usd_per_mtok": ("claude_output_usd_per_mtok", float),
-        })
+    if path.exists():
+        if tomllib is None:
+            warnings.warn(
+                f"Config file found at {path} but 'tomli' package is not installed. "
+                "Install it with: pip install tomli",
+                stacklevel=2,
+            )
+        else:
+            try:
+                with open(path, "rb") as f:
+                    data = tomllib.load(f)
+                general = data.get("general", {})
+                copilot = data.get("copilot", {})
+                claude = data.get("claude", {})
+                _apply_section(cfg, general, {
+                    "local_currency": str, "fx_fallback_rate": float, "providers": list,
+                })
+                _apply_section(cfg, copilot, {
+                    "enterprise_seat_usd_per_month": ("copilot_enterprise_seat_usd_per_month", float),
+                    "premium_request_usd": ("copilot_premium_request_usd", float),
+                    "included_requests_per_month": ("copilot_included_requests_per_month", float),
+                    "gpt54_xhigh_multiplier": ("copilot_gpt54_xhigh_multiplier", float),
+                })
+                _apply_section(cfg, claude, {
+                    "output_input_ratio": ("claude_output_input_ratio", float),
+                    "input_usd_per_mtok": ("claude_input_usd_per_mtok", float),
+                    "output_usd_per_mtok": ("claude_output_usd_per_mtok", float),
+                })
+            except Exception as exc:
+                warnings.warn(f"Failed to parse config file {path}: {exc}", stacklevel=2)
 
     # Layer 2: Environment variables
     for env_name, (field_name, cast) in _ENV_VARS.items():

@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 
-NOW = datetime.now(timezone.utc)
+def get_now() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 def parse_ts(value: str | None) -> datetime | None:
@@ -36,20 +37,22 @@ def month_key(ts: datetime) -> str:
 
 
 def scope_names(ts: datetime) -> list[str]:
+    now = get_now()
     names = ["all"]
-    if ts.year == NOW.year:
+    if ts.year == now.year:
         names.append("year")
-    if ts.year == NOW.year and ts.month == NOW.month:
+    if ts.year == now.year and ts.month == now.month:
         names.append("month")
     return names
 
 
 def month_keys_for_scope(monthly_keys: list[str], scope: str) -> list[str]:
+    now = get_now()
     if scope == "month":
-        key = f"{NOW.year:04d}-{NOW.month:02d}"
+        key = f"{now.year:04d}-{now.month:02d}"
         return [key] if key in monthly_keys else []
     if scope == "year":
-        prefix = f"{NOW.year:04d}-"
+        prefix = f"{now.year:04d}-"
         return [key for key in monthly_keys if key.startswith(prefix)]
     return list(monthly_keys)
 

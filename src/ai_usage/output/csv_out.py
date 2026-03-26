@@ -13,7 +13,7 @@ def render_csv(result: DashboardResult, output_dir: Path) -> Path:
 
     # Billing CSV
     billing_path = output_dir / "billing.csv"
-    with open(billing_path, "w", newline="") as f:
+    with open(billing_path, "w", newline="", encoding="utf-8-sig") as f:
         writer = csv.writer(f)
         writer.writerow(["provider", "scope", "est_input_tokens", "est_output_tokens", "total_usd", "total_local", "currency"])
         for provider in result.providers:
@@ -24,7 +24,7 @@ def render_csv(result: DashboardResult, output_dir: Path) -> Path:
 
     # Usage CSV
     usage_path = output_dir / "usage.csv"
-    with open(usage_path, "w", newline="") as f:
+    with open(usage_path, "w", newline="", encoding="utf-8-sig") as f:
         writer = csv.writer(f)
         writer.writerow(["provider", "scope", "sessions", "tokens", "messages", "tool_calls", "active_days", "model"])
         for provider in result.providers:
