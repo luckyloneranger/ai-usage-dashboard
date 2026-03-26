@@ -38,6 +38,19 @@ def test_copilot_estimate_billing():
     assert isinstance(billing, list)
 
 
+def test_copilot_model_counts():
+    provider = CopilotProvider()
+    result = provider.collect(
+        cli_session_path=Path("/nonexistent"),
+        vscode_session_dirs=[FIXTURES / "copilot-sessions"],
+        vscode_state_db_paths=[],
+    )
+    mc = result.metadata.get("model_counts")
+    assert mc is not None
+    assert "copilot/gpt-5.4" in mc
+    assert mc["copilot/gpt-5.4"] >= 1
+
+
 def test_copilot_daily_data():
     provider = CopilotProvider()
     result = provider.collect(

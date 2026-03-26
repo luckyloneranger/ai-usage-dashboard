@@ -231,6 +231,7 @@ class CopilotProvider:
 
         favorite = model_counter.most_common(1)[0][0] if model_counter else None
         metadata["favorite_model"] = favorite
+        metadata["model_counts"] = dict(model_counter)
 
         summary = {}
         for s in SCOPES:
