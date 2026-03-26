@@ -16,47 +16,52 @@ ai-usage --html --port 8080       # custom port
 ai-usage --html-file report.html  # write static HTML file
 ai-usage --json                   # JSON to stdout
 ai-usage --csv output/            # CSV files to directory
-pytest                            # run tests
+pytest                            # run all tests
+pytest tests/test_pipeline.py     # run a single test file
+pytest tests/test_pipeline.py::test_pipeline_produces_result -v  # single test
 ```
 
 ## Architecture
 
-Package root: `src/ai_usage/`
+Package root: `src/ai_usage/`. Entry point: `cli.py` -> `pipeline.py` -> providers -> output renderers.
 
-```
-src/ai_usage/
-  cli.py               # Click CLI entry point
-  config.py            # Config dataclass, TOML + env var + CLI override loading
-  helpers.py           # Timestamp parsing, scope logic, HTML escaping
-  models.py            # UsageBucket, BillingEstimate, ProviderResult, DashboardResult
-  paths.py             # Cross-platform path resolution, multi-editor scanning
-  pipeline.py          # Pipeline orchestrator — collect, bill, combine
-  billing/
-    engine.py          # Combined billing aggregation across providers
-    pricing.py         # Claude MODEL_PRICING table, detect_pricing()
-    fx.py              # USD->local currency FX via frankfurter.app (returns dict)
-  providers/
-    base.py            # Provider protocol (collect + estimate_billing)
-    copilot.py         # CopilotProvider — CLI sessions + VS Code state DBs
-    claude.py          # ClaudeProvider — stats-cache.json + session-meta
-    mai.py             # MAITelemetryProvider — VS Code extension cache
-  output/
-    server.py          # Local HTTP server for live dashboard (--html)
-    html.py            # Jinja2 static HTML renderer (--html-file)
-    terminal.py        # Rich tables (default)
-    json_out.py        # JSON renderer
-    csv_out.py         # CSV renderer (utf-8-sig for Excel)
-  templates/
-    dashboard.html     # Jinja2 HTML template with Chart.js visualizations
-    chartjs.min.js     # Chart.js 4.x (inlined in template)
-```
+### Data Flow
+
+1. `cli.py` parses CLI flags, loads `Config` via `config.py` (priority: CLI > env vars > TOML > defaults)
+2. `pipeline.run_pipeline()` orchestrates everything:
+   - Fetches FX rate via `billing/fx.py` (frankfurter.app with fallback)
+   - Instantiates each provider from `PROVIDER_REGISTRY` and calls `collect()` then `estimate_billing()`
+   - Combines billing across providers via `billing/engine.py`
+   - Returns a `DashboardResult` (defined in `models.py`)
+3. CLI dispatches to the appropriate output renderer (`output/terminal.py`, `output/server.py`, `output/html.py`, `output/json_out.py`, `output/csv_out.py`)
+
+### Provider System
+
+Providers implement the `Provider` protocol (`providers/base.py`): `collect(**kwargs) -> ProviderResult` and `estimate_billing(result, fx_rate, config) -> list[BillingEstimate]`. Each provider is registered in `pipeline.py:PROVIDER_REGISTRY`. To add a new provider: implement the protocol, add it to the registry dict, and add its name to `Config.providers` defaults.
+
+### Key Modules
+
+- `models.py` — All dataclasses are `frozen=True`. `UsageBucket` supports `__add__` for aggregation. `ProviderResult` carries `summary` (scope-keyed), `monthly`, and `daily` dicts of `UsageBucket`.
+- `paths.py` — Scans all VS Code variants (Code, Insiders, Cursor, VSCodium, Windsurf, Flatpak) via `all_vscode_global_storages()`. Claude always uses `~/.claude`.
+- `billing/pricing.py` — `MODEL_PRICING` table maps model name fragments to (input, output) $/MTok rates. `detect_pricing()` does substring matching, defaulting to Opus 4.x rates.
+- `templates/dashboard.html` — Jinja2 template with 4 Chart.js panels (cost trend, model breakdown, token timeline, spend forecast). `chartjs.min.js` is bundled and inlined.
 
 ## Key Patterns
 
-- Config priority: CLI flags > env vars > TOML (`~/.ai-usage/config.toml`) > defaults.
-- `paths.py` scans all VS Code variants (Code, Insiders, Cursor, VSCodium, Windsurf, Flatpak). `all_vscode_global_storages()` returns every found path. Claude always uses `~/.claude` on all platforms.
-- Providers implement the `Provider` protocol: `collect()` returns `ProviderResult` with `summary`, `monthly`, and `daily` dicts. `estimate_billing()` returns `list[BillingEstimate]`.
-- `--html` starts a live server that re-collects data on each page reload. `--html-file` writes a static file.
-- HTML dashboard includes 4 Chart.js panels: cost trend, model breakdown, token timeline, spend forecast.
+- `--html` starts a live server that re-collects data on each page reload. `--html-file` writes a static file once.
 - `fx.py` returns a dict `{"rate": float, "source": str, "used_fallback": bool}`.
-- Runtime deps: click, rich, Jinja2, tomli (Python <3.11).
+- CLI uses lazy imports — output renderers are imported inside their respective `if` branches in `cli.py`.
+- Runtime deps: click, rich, Jinja2, tomli (Python <3.11). Build system: hatchling.
+
+## Testing
+
+Tests are in `tests/` with fixtures in `tests/fixtures/`. Providers accept `**kwargs` in `collect()` which allows overriding file paths to point at fixture data instead of real user caches:
+
+```python
+result = run_pipeline(cfg, overrides={"claude": {
+    "stats_cache_path": FIXTURES / "stats-cache.json",
+    "session_meta_path": FIXTURES / "session-meta",
+}})
+```
+
+This `overrides` dict is passed through `pipeline.run_pipeline()` to each provider's `collect()` call.
