@@ -51,8 +51,9 @@ class ProviderResult:
     metadata: dict
     summary: dict[str, UsageBucket]
     monthly: dict[str, UsageBucket]
-    billing_summary: list[BillingEstimate]
-    billing_monthly: list[BillingEstimate]
+    daily: dict[str, UsageBucket] = field(default_factory=dict)
+    billing_summary: list[BillingEstimate] = field(default_factory=list)
+    billing_monthly: list[BillingEstimate] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
 

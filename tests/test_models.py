@@ -67,3 +67,15 @@ def test_dashboard_result_creation():
         local_currency="INR",
     )
     assert d.fx_rate == 91.99
+
+
+def test_provider_result_with_daily():
+    r = ProviderResult(
+        provider_name="test",
+        metadata={},
+        summary={"all": UsageBucket(sessions=1, tokens=100)},
+        monthly={},
+        daily={"2026-03-20": UsageBucket(sessions=1, tokens=50)},
+    )
+    assert "2026-03-20" in r.daily
+    assert r.daily["2026-03-20"].tokens == 50
