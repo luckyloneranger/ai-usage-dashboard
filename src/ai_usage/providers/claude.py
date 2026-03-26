@@ -33,6 +33,7 @@ class ClaudeProvider:
         tokens = {s: 0 for s in SCOPES}
         models: Counter = Counter()
         monthly_data: dict[str, dict] = {}
+        daily_data: dict[str, dict] = {}
         metadata: dict = {}
         warnings: list[str] = []
 
@@ -63,6 +64,15 @@ class ClaudeProvider:
                     m["tool_calls"] += int(row.get("toolCallCount") or 0)
                     m["active_days"] += 1
 
+                    day_key = ts.strftime("%Y-%m-%d")
+                    if day_key not in daily_data:
+                        daily_data[day_key] = _empty_monthly()
+                    dd = daily_data[day_key]
+                    dd["sessions"] += int(row.get("sessionCount") or 0)
+                    dd["messages"] += int(row.get("messageCount") or 0)
+                    dd["tool_calls"] += int(row.get("toolCallCount") or 0)
+                    dd["active_days"] = 1
+
                 for row in stats.get("dailyModelTokens", []):
                     ts = parse_ts(row.get("date"))
                     if ts is None:
@@ -76,6 +86,11 @@ class ClaudeProvider:
                             tokens[s] += tc
                         monthly_data[key]["tokens"] += tc
                         models[model] += tc
+
+                        day_key = ts.strftime("%Y-%m-%d")
+                        if day_key not in daily_data:
+                            daily_data[day_key] = _empty_monthly()
+                        daily_data[day_key]["tokens"] += tc
 
                 for usage in stats.get("modelUsage", {}).values():
                     all_time_input += int(usage.get("inputTokens") or 0)
@@ -110,6 +125,7 @@ class ClaudeProvider:
 
         favorite = models.most_common(1)[0][0] if models else None
         metadata["favorite_model"] = favorite
+        metadata["tokens_by_model"] = dict(models)
         metadata["all_time_input_tokens"] = all_time_input
         metadata["all_time_output_tokens"] = all_time_output
         metadata["session_meta_input"] = sm_input
@@ -148,6 +164,17 @@ class ClaudeProvider:
                 favorite_model=favorite,
             )
 
+        daily = {}
+        for key, d in sorted(daily_data.items()):
+            daily[key] = UsageBucket(
+                sessions=d["sessions"],
+                tokens=d["tokens"],
+                messages=d["messages"],
+                tool_calls=d["tool_calls"],
+                active_days=d["active_days"],
+                favorite_model=favorite,
+            )
+
         if (
             sessions["all"] == 0
             and tokens["all"] == 0
@@ -160,6 +187,7 @@ class ClaudeProvider:
             metadata=metadata,
             summary=summary,
             monthly=monthly,
+            daily=daily,
             billing_summary=[],
             billing_monthly=[],
             warnings=warnings,

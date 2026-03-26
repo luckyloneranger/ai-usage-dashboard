@@ -40,3 +40,15 @@ def test_claude_estimate_billing():
     # All-time billing should have a positive USD estimate
     all_bill = next(b for b in billing if b.scope == "all")
     assert all_bill.total_usd > 0
+
+
+def test_claude_daily_data():
+    provider = ClaudeProvider()
+    result = provider.collect(
+        stats_cache_path=FIXTURES / "stats-cache.json",
+        session_meta_path=FIXTURES / "session-meta",
+    )
+    assert len(result.daily) == 2  # two dates in fixture
+    assert "2026-03-20" in result.daily
+    assert result.daily["2026-03-20"].tokens == 50_000_000
+    assert result.metadata.get("tokens_by_model") is not None
