@@ -788,7 +788,7 @@ function renderCharts(){
     const cbmLabels=costEntries.map(e=>e.name);
     const cbmData=costEntries.map(e=>e.cost);
     const cbmColors=costEntries.map(e=>e.provider==='claude'?violet:orange);
-    chartInstances.push(new Chart(cbmCtx,{type:'bar',data:{labels:cbmLabels,datasets:[{data:cbmData,backgroundColor:cbmColors,borderRadius:3}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>'$'+ctx.parsed.x.toFixed(2)}}},scales:{x:{ticks:{color:tickColor,font:{family:'DM Mono',size:9},callback:v=>'$'+v.toLocaleString()},grid:{color:gridColor,lineWidth:0.5}},y:{ticks:{color:text2,font:{family:'DM Mono',size:10}},grid:{display:false}}}}}));
+    chartInstances.push(new Chart(cbmCtx,{type:'bar',data:{labels:cbmLabels,datasets:[{data:cbmData,backgroundColor:cbmColors,borderRadius:3}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,layout:{padding:{left:4}},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>'$'+ctx.parsed.x.toFixed(2)}}},scales:{x:{ticks:{color:tickColor,font:{family:'DM Mono',size:9},callback:v=>'$'+v.toLocaleString()},grid:{color:gridColor,lineWidth:0.5}},y:{ticks:{color:text2,font:{family:'DM Mono',size:10},autoSkip:false},grid:{display:false}}}}}));
   }
 
   // 6. Model Token Timeline (Claude — stacked bar by model per day)

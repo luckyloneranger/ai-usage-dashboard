@@ -16,6 +16,11 @@ from ai_usage.paths import claude_data_dir
 class ClaudeProvider:
     name = "claude"
 
+    @staticmethod
+    def _normalize_model(name: str) -> str:
+        """Normalize model name variants (e.g. 'claude-opus-4.6' -> 'claude-opus-4-6')."""
+        return name.replace(".", "-")
+
     def collect(
         self,
         stats_cache_path: Path | None = None,
@@ -82,7 +87,8 @@ class ClaudeProvider:
                     key = month_key(ts)
                     if key not in monthly_data:
                         monthly_data[key] = _empty_monthly()
-                    for model, count in (row.get("tokensByModel") or {}).items():
+                    for raw_model, count in (row.get("tokensByModel") or {}).items():
+                        model = self._normalize_model(raw_model)
                         tc = int(count or 0)
                         for s in scope_names(ts):
                             tokens[s] += tc
@@ -100,12 +106,17 @@ class ClaudeProvider:
                             daily_data[day_key] = _empty_monthly()
                         daily_data[day_key]["tokens"] += tc
 
-                for model_name, usage in stats.get("modelUsage", {}).items():
+                for raw_model_name, usage in stats.get("modelUsage", {}).items():
+                    model_name = self._normalize_model(raw_model_name)
                     inp = int(usage.get("inputTokens") or 0)
                     out = int(usage.get("outputTokens") or 0)
                     all_time_input += inp
                     all_time_output += out
-                    model_input_output[model_name] = {"input": inp, "output": out}
+                    if model_name in model_input_output:
+                        model_input_output[model_name]["input"] += inp
+                        model_input_output[model_name]["output"] += out
+                    else:
+                        model_input_output[model_name] = {"input": inp, "output": out}
 
             except Exception as exc:
                 warnings.append(f"Failed to parse Claude stats-cache: {exc}")

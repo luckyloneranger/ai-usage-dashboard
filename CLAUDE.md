@@ -44,13 +44,15 @@ Providers implement the `Provider` protocol (`providers/base.py`): `collect(**kw
 - `models.py` — All dataclasses are `frozen=True`. `UsageBucket` supports `__add__` for aggregation. `ProviderResult` carries `summary` (scope-keyed), `monthly`, and `daily` dicts of `UsageBucket`.
 - `paths.py` — Scans all VS Code variants (Code, Insiders, Cursor, VSCodium, Windsurf, Flatpak) via `all_vscode_global_storages()`. Claude always uses `~/.claude`.
 - `billing/pricing.py` — `MODEL_PRICING` table maps model name fragments to (input, output) $/MTok rates. `detect_pricing()` does substring matching, defaulting to Opus 4.x rates.
-- `templates/dashboard.html` — Jinja2 template with 4 Chart.js panels (cost trend, model breakdown, token timeline, spend forecast). `chartjs.min.js` is bundled and inlined.
+- `templates/dashboard.html` — Jinja2 template with 6 Chart.js panels (cost trend, model breakdown doughnut, token timeline, spend forecast, cost by model, model token timeline). `chartjs.min.js` is bundled and inlined.
 
 ## Key Patterns
 
 - `--html` starts a live server that re-collects data on each page reload. `--html-file` writes a static file once.
 - `fx.py` returns a dict `{"rate": float, "source": str, "used_fallback": bool}`.
 - CLI uses lazy imports — output renderers are imported inside their respective `if` branches in `cli.py`.
+- Claude provider normalizes model names (dots to dashes, e.g. `claude-opus-4.6` -> `claude-opus-4-6`) via `_normalize_model()` to merge variants from `stats-cache.json`.
+- Providers expose per-model data in metadata: Claude has `tokens_by_model`, `daily_tokens_by_model`, `model_input_output`; Copilot has `model_counts` (message counts, not tokens).
 - Runtime deps: click, rich, Jinja2, tomli (Python <3.11). Build system: hatchling.
 
 ## Testing

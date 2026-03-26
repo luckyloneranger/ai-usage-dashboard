@@ -51,9 +51,11 @@ The HTML dashboard (`--html`) includes:
 
 - **Summary panels** — billing, sessions, tokens for Copilot and Claude
 - **Cost Trend** — daily spending line chart
-- **Model Breakdown** — token usage by model (doughnut chart)
-- **Token Timeline** — daily token consumption (stacked bar chart)
+- **Model Breakdown** — token usage by model across providers (doughnut chart)
+- **Token Timeline** — daily token consumption by provider (stacked bar chart)
 - **Spend Forecast** — projected monthly cost based on recent usage
+- **Cost by Model** — estimated cost per model (horizontal bar chart)
+- **Model Token Timeline** — daily token usage per Claude model (stacked bar chart)
 - **Dark/Light theme** toggle and **Month/Year/All** scope filter
 
 ## Supported Editors
