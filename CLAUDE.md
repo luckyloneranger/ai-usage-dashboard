@@ -4,54 +4,53 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Single-file Python tool that collects GitHub Copilot and Claude Code usage data from local caches, estimates billing costs (USD + INR), and generates a self-contained HTML dashboard opened in the browser.
+Python package that collects GitHub Copilot, Claude Code, and MAI Telemetry usage data from local caches, estimates billing costs (USD + local currency), and renders output as a terminal table, HTML dashboard, JSON, or CSV.
 
-Two files:
-- `copilot-usage-dashboard.py` — data collection, billing estimation, and HTML generation (1534 lines)
-- `copilot-usage-dashboard.html` — a previously-generated dashboard snapshot (static, not a template)
-
-## Running
+## Commands
 
 ```bash
-python copilot-usage-dashboard.py              # generate dashboard + open in browser
-python copilot-usage-dashboard.py --monthly    # include monthly breakdown (default for HTML)
-python copilot-usage-dashboard.py --json       # raw JSON to stdout
-python copilot-usage-dashboard.py --no-open    # write HTML but don't open browser
+pip install -e ".[dev]"     # install package + dev deps (pytest)
+ai-usage                     # run the CLI (terminal output by default)
+ai-usage --html              # generate HTML dashboard
+ai-usage --json              # JSON to stdout
+ai-usage --csv               # CSV files to ~/.ai-usage/
+pytest                       # run tests
 ```
-
-Output is written to `~/copilot-usage-dashboard.html`. No dependencies beyond the Python 3 standard library.
 
 ## Architecture
 
-The Python file follows a pipeline: **Config → Collectors → Combiners → Billing → HTML**.
+Package root: `src/ai_usage/`
 
-### Config (lines 29–83)
-All constants at the top are overridable via environment variables (e.g., `COPILOT_ENTERPRISE_SEAT_USD_PER_MONTH`, `CLAUDE_OPUS46_INPUT_USD_PER_MTOK`, `USD_INR_FALLBACK_30D`, `CLAUDE_OUTPUT_INPUT_RATIO`). `CLAUDE_MODEL_PRICING` dict maps model name fragments to per-MTok rates.
-
-### Data Collectors
-Each collector reads a different local data source and returns a dict with `metadata`, `summary` (by scope: month/year/all), and `monthly` breakdowns:
-
-- **`collect_copilot_cli()`** — reads `~/.copilot/session-state/**/events.jsonl`
-- **`collect_copilot_vscode()`** — reads VS Code `state.vscdb` (SQLite), workspace storage, and session JSON/JSONL files. Also reads `chatModelRecentlyUsed` from the SQLite DB.
-- **`merge_copilot_sources()`** — deduplicates CLI + VS Code Copilot data by session ID sets
-- **`collect_claude_cache()`** — reads `~/.claude/stats-cache.json` (dailyActivity, dailyModelTokens, modelUsage)
-- **`collect_claude_session_meta()`** — reads `~/.claude/usage-data/session-meta/*.json` for per-session token breakdowns
-- **`collect_mai_telemetry()`** — reads MAI telemetry extension cache for lines-of-code metrics
-
-### Bucket Pattern
-Data is aggregated using "bucket" dicts (`new_copilot_bucket()`, `new_claude_bucket()`). Each event is placed into scope buckets (month/year/all) plus a monthly bucket via `scope_names(ts)`.
-
-### Billing Estimation
-- **Copilot**: Enterprise seat + premium request overages with a configurable multiplier for GPT-5.4 xhigh requests
-- **Claude**: Detects model from `favorite_model_all_time`, looks up pricing in `CLAUDE_MODEL_PRICING`. Handles undercounted `outputTokens` via `suspicious_output_ratio` detection and `CLAUDE_OUTPUT_INPUT_RATIO` fallback.
-- **FX**: Fetches 30-day USD/INR average from `frankfurter.app` API, falls back to hardcoded rate
-
-### HTML Dashboard
-`HTML_TEMPLATE` (raw string ~570 lines) contains the full dashboard with embedded `%%DATA_JSON%%` placeholder. The template uses vanilla JS with template literals for rendering — no framework. Features light/dark theme toggle and month/year/all scope switcher.
+```
+src/ai_usage/
+  __init__.py          # version
+  __main__.py          # python -m ai_usage entry point
+  cli.py               # Click CLI (--html, --json, --csv, --scope, --providers, --no-open, --config)
+  config.py            # Config dataclass, TOML + env var + CLI override loading
+  helpers.py           # Timestamp parsing, scope logic, HTML escaping
+  models.py            # UsageBucket, BillingEstimate, ProviderResult, DashboardResult
+  billing/
+    pricing.py         # Claude MODEL_PRICING table, detect_pricing()
+    fx.py              # USD->local currency FX via frankfurter.app
+  providers/
+    base.py            # Provider protocol (collect + estimate_billing)
+    copilot.py         # CopilotProvider — CLI sessions + VS Code state DBs
+    claude.py          # ClaudeProvider — stats-cache.json + session-meta
+    mai.py             # MAITelemetryProvider — VS Code extension cache
+  output/
+    terminal.py        # Rich tables
+    html.py            # Jinja2 HTML dashboard
+    json_out.py        # JSON renderer
+    csv_out.py         # CSV renderer
+  templates/
+    dashboard.html     # Jinja2 HTML template
+```
 
 ## Key Patterns
 
-- All timestamps normalized to UTC. `parse_ts()` handles ISO format; `ts_from_ms()` handles JS millisecond timestamps.
-- `safe_json_for_html()` escapes `<`, `>`, `&` for safe inline `<script>` embedding.
-- Copilot sessions are deduplicated using Python sets of session IDs.
-- The HTML file is fully self-contained — all CSS inline, no external JS, data embedded as a JSON literal.
+- Config priority: CLI flags > env vars > TOML (`~/.ai-usage/config.toml`) > defaults.
+- All timestamps normalized to UTC. `parse_ts()` for ISO, `ts_from_ms()` for JS milliseconds.
+- Providers implement the `Provider` protocol: `collect()` returns `ProviderResult`, `estimate_billing()` returns `list[BillingEstimate]`.
+- Scopes: `month` (current), `year` (current), `all` (lifetime). Monthly breakdown keyed as `YYYY-MM`.
+- No external dependencies for data collection. Only stdlib `urllib` for the FX rate API call.
+- Runtime deps: click, rich, Jinja2, tomli (Python <3.11).
