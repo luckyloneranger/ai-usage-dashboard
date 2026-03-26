@@ -52,3 +52,28 @@ def test_claude_daily_data():
     assert "2026-03-20" in result.daily
     assert result.daily["2026-03-20"].tokens == 50_000_000
     assert result.metadata.get("tokens_by_model") is not None
+
+
+def test_claude_daily_tokens_by_model():
+    provider = ClaudeProvider()
+    result = provider.collect(
+        stats_cache_path=FIXTURES / "stats-cache.json",
+        session_meta_path=FIXTURES / "session-meta",
+    )
+    dtbm = result.metadata.get("daily_tokens_by_model")
+    assert dtbm is not None
+    assert "2026-03-20" in dtbm
+    assert dtbm["2026-03-20"]["claude-opus-4-6"] == 50_000_000
+
+
+def test_claude_model_input_output():
+    provider = ClaudeProvider()
+    result = provider.collect(
+        stats_cache_path=FIXTURES / "stats-cache.json",
+        session_meta_path=FIXTURES / "session-meta",
+    )
+    mio = result.metadata.get("model_input_output")
+    assert mio is not None
+    assert "claude-opus-4-6" in mio
+    assert mio["claude-opus-4-6"]["input"] == 70_000_000
+    assert mio["claude-opus-4-6"]["output"] == 8_400_000

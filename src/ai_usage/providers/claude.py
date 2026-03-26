@@ -39,6 +39,8 @@ class ClaudeProvider:
 
         all_time_input = 0
         all_time_output = 0
+        daily_tokens_by_model: dict[str, dict[str, int]] = {}
+        model_input_output: dict[str, dict[str, int]] = {}
 
         if stats_cache_path.exists():
             try:
@@ -88,13 +90,22 @@ class ClaudeProvider:
                         models[model] += tc
 
                         day_key = ts.strftime("%Y-%m-%d")
+                        if day_key not in daily_tokens_by_model:
+                            daily_tokens_by_model[day_key] = {}
+                        if model not in daily_tokens_by_model[day_key]:
+                            daily_tokens_by_model[day_key][model] = 0
+                        daily_tokens_by_model[day_key][model] += tc
+
                         if day_key not in daily_data:
                             daily_data[day_key] = _empty_monthly()
                         daily_data[day_key]["tokens"] += tc
 
-                for usage in stats.get("modelUsage", {}).values():
-                    all_time_input += int(usage.get("inputTokens") or 0)
-                    all_time_output += int(usage.get("outputTokens") or 0)
+                for model_name, usage in stats.get("modelUsage", {}).items():
+                    inp = int(usage.get("inputTokens") or 0)
+                    out = int(usage.get("outputTokens") or 0)
+                    all_time_input += inp
+                    all_time_output += out
+                    model_input_output[model_name] = {"input": inp, "output": out}
 
             except Exception as exc:
                 warnings.append(f"Failed to parse Claude stats-cache: {exc}")
@@ -126,6 +137,8 @@ class ClaudeProvider:
         favorite = models.most_common(1)[0][0] if models else None
         metadata["favorite_model"] = favorite
         metadata["tokens_by_model"] = dict(models)
+        metadata["daily_tokens_by_model"] = daily_tokens_by_model
+        metadata["model_input_output"] = model_input_output
         metadata["all_time_input_tokens"] = all_time_input
         metadata["all_time_output_tokens"] = all_time_output
         metadata["session_meta_input"] = sm_input
