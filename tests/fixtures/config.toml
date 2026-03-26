@@ -1,0 +1,10 @@
+[general]
+local_currency = "EUR"
+fx_fallback_rate = 0.92
+providers = ["copilot", "claude"]
+
+[copilot]
+enterprise_seat_usd_per_month = 39.0
+
+[claude]
+output_input_ratio = 0.15
