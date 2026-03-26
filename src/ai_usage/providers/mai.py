@@ -8,15 +8,21 @@ from pathlib import Path
 from ai_usage.config import Config
 from ai_usage.helpers import month_key, ts_from_ms
 from ai_usage.models import BillingEstimate, ProviderResult, UsageBucket
-from ai_usage.paths import vscode_global_storage
+from ai_usage.paths import all_vscode_global_storages
 
 
 class MAITelemetryProvider:
     name = "mai"
 
     def collect(self, cache_dir: Path | None = None) -> ProviderResult:
+        # Scan all VS Code variants for MAI telemetry cache
         if cache_dir is None:
-            cache_dir = vscode_global_storage() / "mai-engineeringsystems.mai-ai-telemetry" / "claudecode-cache"
+            cache_dirs = [
+                gs / "mai-engineeringsystems.mai-ai-telemetry" / "claudecode-cache"
+                for gs in all_vscode_global_storages()
+            ]
+        else:
+            cache_dirs = [cache_dir]
 
         total_lines_gen = 0
         total_chars_gen = 0
@@ -25,8 +31,10 @@ class MAITelemetryProvider:
         session_count = 0
         monthly: dict[str, UsageBucket] = {}
 
-        if cache_dir.exists():
-            for f in cache_dir.glob("*.json"):
+        for cd in cache_dirs:
+            if not cd.exists():
+                continue
+            for f in cd.glob("*.json"):
                 try:
                     d = json.loads(f.read_text(encoding="utf-8", errors="ignore"))
                 except Exception:

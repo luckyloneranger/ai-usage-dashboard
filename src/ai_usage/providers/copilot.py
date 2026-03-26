@@ -11,7 +11,7 @@ from pathlib import Path
 from ai_usage.config import Config
 from ai_usage.helpers import month_key, month_keys_for_scope, parse_ts, scope_names, ts_from_ms
 from ai_usage.models import SCOPES, BillingEstimate, ProviderResult, UsageBucket
-from ai_usage.paths import vscode_global_storage, copilot_cli_session_dir
+from ai_usage.paths import all_vscode_global_storages, copilot_cli_session_dir
 
 
 class CopilotProvider:
@@ -26,30 +26,34 @@ class CopilotProvider:
         if cli_session_path is None:
             cli_session_path = copilot_cli_session_dir()
 
-        gs = vscode_global_storage()
+        if vscode_session_dirs is None or vscode_state_db_paths is None:
+            all_gs = all_vscode_global_storages()
+
         if vscode_session_dirs is None:
             vscode_session_dirs = []
-            ew = gs / "emptyWindowChatSessions"
-            if ew.exists():
-                vscode_session_dirs.append(ew)
-            ws_root = gs.parent / "workspaceStorage"
-            if ws_root.exists():
-                for ws in ws_root.iterdir():
-                    cp_dir = ws / "GitHub.copilot-chat" / "chat-session-resources"
-                    if cp_dir.exists():
-                        vscode_session_dirs.append(cp_dir)
+            for gs in all_gs:
+                ew = gs / "emptyWindowChatSessions"
+                if ew.exists():
+                    vscode_session_dirs.append(ew)
+                ws_root = gs.parent / "workspaceStorage"
+                if ws_root.exists():
+                    for ws in ws_root.iterdir():
+                        cp_dir = ws / "GitHub.copilot-chat" / "chat-session-resources"
+                        if cp_dir.exists():
+                            vscode_session_dirs.append(cp_dir)
 
         if vscode_state_db_paths is None:
             vscode_state_db_paths = []
-            main_db = gs / "state.vscdb"
-            if main_db.exists():
-                vscode_state_db_paths.append(main_db)
-            ws_root = gs.parent / "workspaceStorage"
-            if ws_root.exists():
-                for ws in ws_root.iterdir():
-                    ws_db = ws / "state.vscdb"
-                    if ws_db.exists():
-                        vscode_state_db_paths.append(ws_db)
+            for gs in all_gs:
+                main_db = gs / "state.vscdb"
+                if main_db.exists():
+                    vscode_state_db_paths.append(main_db)
+                ws_root = gs.parent / "workspaceStorage"
+                if ws_root.exists():
+                    for ws in ws_root.iterdir():
+                        ws_db = ws / "state.vscdb"
+                        if ws_db.exists():
+                            vscode_state_db_paths.append(ws_db)
 
         session_ids: dict[str, set[str]] = {s: set() for s in SCOPES}
         premium_reqs = {s: 0 for s in SCOPES}
