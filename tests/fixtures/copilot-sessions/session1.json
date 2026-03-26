@@ -1,0 +1,7 @@
+{
+  "timing": {"startTime": 1742500000000},
+  "requests": [
+    {"modelId": "copilot/gpt-5.4", "message": "test1"},
+    {"modelId": "copilot/claude-sonnet-4.6", "message": "test2"}
+  ]
+}
