@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Usage Command Center</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Instrument+Sans:wght@400;500;600;700&display=swap');
+
+  :root {
+    --bg: #f5f2ed; --bg-card: #ffffff; --border: #e0dbd4; --border-hover: #c8c2b8;
+    --text-1: #1a1714; --text-2: #6b6560; --text-3: #9e9890;
+    --orange: #e05a00; --violet: #7c3aed; --cyan: #0891b2; --green: #16a34a; --red: #dc2626;
+    --orange-bg: #fef3ec; --violet-bg: #f3f0ff; --cyan-bg: #ecfeff;
+        --bar-bg: #ebe7e1; /* No change */
+  }
+  [data-theme="dark"] {
+        --bg: #091018; --bg-card: #111925; --border: #2b3645; --border-hover: #46566e;
+        --text-1: #edf3fb; --text-2: #b8c3d2; --text-3: #7f8c9f;
+        --orange: #ff9f5a; --violet: #b799ff; --cyan: #56d7ef; --green: #63e6a4; --red: #ff9a9a;
+        --orange-bg: #24180f; --violet-bg: #1b1630; --cyan-bg: #0d1f29;
+        --bar-bg: #121c27;
+  }
+
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+        font-family:'Instrument Sans',system-ui,sans-serif;
+        background:
+            radial-gradient(circle at top left, rgba(224, 90, 0, 0.08), transparent 28%),
+            radial-gradient(circle at top right, rgba(124, 58, 237, 0.08), transparent 30%),
+            linear-gradient(180deg, rgba(255,255,255,0.55), transparent 28%),
+            var(--bg);
+        color:var(--text-1);
+        min-height:100vh;
+        overflow:auto;
+    }
+    [data-theme="dark"] body {
+        background:
+            radial-gradient(circle at top left, rgba(255, 159, 90, 0.13), transparent 26%),
+            radial-gradient(circle at top right, rgba(183, 153, 255, 0.14), transparent 29%),
+            radial-gradient(circle at 50% -10%, rgba(86, 215, 239, 0.09), transparent 34%),
+            linear-gradient(180deg, rgba(8, 13, 21, 0.88), transparent 34%),
+            var(--bg);
+    }
+
+    .dash {
+        display:flex;
+        flex-direction:column;
+        min-height:100vh;
+        padding:20px 32px 18px;
+        gap:16px;
+        max-width:1600px;
+        margin:0 auto;
+    }
+
+    .masthead {
+        display:flex;
+        flex-direction:column;
+        gap:12px;
+    }
+
+    .alert-banner {
+        display:flex;
+        align-items:flex-start;
+        gap:10px;
+        padding:10px 14px;
+        border-radius:12px;
+        border:1px solid color-mix(in srgb, var(--violet) 35%, var(--border));
+        background:linear-gradient(90deg, color-mix(in srgb, var(--violet-bg) 88%, transparent), color-mix(in srgb, var(--bg-card) 92%, transparent));
+        color:var(--violet);
+        box-shadow:0 10px 30px rgba(124, 58, 237, 0.08);
+    }
+    [data-theme="dark"] .alert-banner {
+        border-color:color-mix(in srgb, var(--violet) 42%, var(--border));
+        background:linear-gradient(90deg, rgba(183, 153, 255, 0.15), rgba(255, 159, 90, 0.08) 72%, rgba(17, 25, 37, 0.96));
+        color:#ddd0ff;
+        box-shadow:0 18px 40px rgba(0, 0, 0, 0.30);
+    }
+
+    .alert-pill {
+        flex-shrink:0;
+        font-family:'DM Mono',monospace;
+        font-size:9px;
+        text-transform:uppercase;
+        letter-spacing:0.9px;
+        padding:4px 7px;
+        border-radius:999px;
+        background:color-mix(in srgb, var(--violet) 12%, transparent);
+        border:1px solid color-mix(in srgb, var(--violet) 25%, transparent);
+    }
+    [data-theme="dark"] .alert-pill {
+        background:rgba(183, 153, 255, 0.18);
+        border-color:rgba(183, 153, 255, 0.35);
+        color:#f0e9ff;
+    }
+
+    .alert-copy {
+        font-family:'DM Mono',monospace;
+        font-size:10px;
+        line-height:1.45;
+    }
+
+  /* TOP BAR */
+    .topbar {
+        display:flex;
+        justify-content:space-between;
+        align-items:flex-end;
+        gap:18px;
+    }
+    .topbar-left { display:flex; flex-direction:column; gap:6px; }
+    .eyebrow {
+        font-family:'DM Mono',monospace;
+        font-size:10px;
+        color:var(--orange);
+        letter-spacing:1.4px;
+        text-transform:uppercase;
+    }
+    .topbar-left h1 { font-size:34px; font-weight:700; letter-spacing:-1.4px; line-height:0.95; }
+    .subtitle {
+        max-width:760px;
+        color:var(--text-2);
+        font-size:13px;
+        line-height:1.4;
+    }
+    .topbar-left .meta { font-family:'DM Mono',monospace; font-size:10px; color:var(--text-3); letter-spacing:0.4px; }
+    .topbar-right { display:flex; align-items:center; gap:12px; }
+    .control-cluster { display:flex; align-items:center; gap:12px; flex-wrap:wrap; justify-content:flex-end; }
+  .theme-btn {
+        font-family:'DM Mono',monospace; font-size:10px; padding:8px 13px; border-radius:999px;
+    border:1px solid var(--border); background:var(--bg-card); color:var(--text-2); cursor:pointer;
+        transition:all 0.2s; letter-spacing:0.5px; text-transform:uppercase; min-height:34px;
+  }
+    .theme-btn:hover { border-color:var(--border-hover); color:var(--text-1); transform:translateY(-1px); }
+    [data-theme="dark"] .theme-btn {
+        background:linear-gradient(180deg, rgba(20, 30, 43, 0.96), rgba(12, 19, 29, 0.99));
+        box-shadow:0 12px 26px rgba(0, 0, 0, 0.24);
+    }
+    .scope-toggle {
+        display:flex; gap:2px; background:var(--bg-card); border-radius:999px; padding:3px;
+        border:1px solid var(--border); box-shadow:0 12px 24px rgba(17, 24, 39, 0.04);
+    }
+    [data-theme="dark"] .scope-toggle {
+        background:linear-gradient(180deg, rgba(18, 28, 40, 0.98), rgba(10, 16, 26, 0.99));
+        box-shadow:0 16px 30px rgba(0, 0, 0, 0.28);
+    }
+  .scope-btn {
+        font-family:'DM Mono',monospace; font-size:10px; padding:8px 14px; border-radius:999px;
+    border:none; cursor:pointer; color:var(--text-3); background:transparent; transition:all 0.15s;
+        letter-spacing:0.3px; text-transform:uppercase; min-height:34px;
+  }
+  .scope-btn.active { background:var(--text-1); color:var(--bg); }
+  .scope-btn:hover:not(.active) { color:var(--text-1); }
+
+    [data-theme="dark"] .scope-btn.active {
+        background:linear-gradient(180deg, #eef4fb, #cdd9e7);
+        color:#091018;
+    }
+
+    .top-meta {
+        display:flex;
+        flex-wrap:wrap;
+        gap:10px;
+    }
+    .meta-chip {
+        display:flex;
+        align-items:center;
+        gap:10px;
+        min-height:44px;
+        padding:10px 12px;
+        border-radius:14px;
+        border:1px solid var(--border);
+        background:color-mix(in srgb, var(--bg-card) 90%, transparent);
+        box-shadow:0 14px 28px rgba(17, 24, 39, 0.04);
+    }
+    [data-theme="dark"] .meta-chip {
+        background:linear-gradient(180deg, rgba(19, 30, 43, 0.95), rgba(11, 18, 28, 0.98));
+        border-color:rgba(74, 88, 107, 0.58);
+        box-shadow:0 18px 34px rgba(0, 0, 0, 0.28);
+    }
+    .meta-chip .k {
+        font-family:'DM Mono',monospace;
+        font-size:9px;
+        color:var(--text-3);
+        text-transform:uppercase;
+        letter-spacing:0.9px;
+    }
+    .meta-chip .v {
+        font-size:13px;
+        font-weight:600;
+        color:var(--text-1);
+    }
+
+  /* MAIN GRID */
+    .main {
+        display:grid;
+        grid-template-columns:1.05fr 0.95fr;
+        grid-template-rows:auto minmax(0, 1fr);
+        gap:16px;
+        min-height:0;
+        align-content:start;
+        flex:1;
+    }
+
+  /* HERO BANNER - spans full width */
+  .hero-banner {
+    grid-column:1/-1; display:grid; grid-template-columns:2fr 1fr 1fr 1fr; gap:0;
+        background:linear-gradient(135deg, color-mix(in srgb, var(--bg-card) 94%, #fff), color-mix(in srgb, var(--orange-bg) 35%, var(--bg-card)) 58%, color-mix(in srgb, var(--violet-bg) 34%, var(--bg-card)));
+        border:1px solid var(--border); border-radius:18px; overflow:hidden;
+        box-shadow:0 24px 60px rgba(17, 24, 39, 0.08);
+  }
+
+    [data-theme="dark"] .hero-banner {
+        background:
+            radial-gradient(circle at top left, rgba(255, 159, 90, 0.16), transparent 34%),
+            radial-gradient(circle at top right, rgba(183, 153, 255, 0.18), transparent 36%),
+            linear-gradient(135deg, rgba(18, 28, 41, 0.98), rgba(12, 19, 30, 0.99) 58%, rgba(15, 23, 35, 0.98));
+        border-color:rgba(78, 94, 113, 0.62);
+        box-shadow:0 28px 56px rgba(0, 0, 0, 0.34);
+    }
+    .hero-cell { padding:24px 24px; border-right:1px solid var(--border); position:relative; }
+  .hero-cell:last-child { border-right:none; }
+  .hero-cell .lbl { font-family:'DM Mono',monospace; font-size:9px; color:var(--text-3); text-transform:uppercase; letter-spacing:1px; margin-bottom:8px; }
+  .hero-cell .big { font-size:32px; font-weight:700; letter-spacing:-1.5px; line-height:1; }
+  .hero-cell .sub { font-family:'DM Mono',monospace; font-size:11px; color:var(--text-2); margin-top:4px; }
+  .hero-cell .big.usd { color:var(--text-1); }
+  .hero-cell .big.inr { color:var(--green); font-size:28px; }
+  .hero-cell .big.tok { color:var(--cyan); }
+  .hero-cell .big.opus { color:var(--violet); }
+  .hero-cell .big.gpt { color:var(--orange); }
+  .hero-cost-row { display:flex; gap:24px; align-items:baseline; }
+  .hero-cost-col { display:flex; flex-direction:column; gap:2px; }
+
+  /* LEFT & RIGHT PANELS */
+    .panel {
+        background:color-mix(in srgb, var(--bg-card) 94%, transparent);
+        border:1px solid var(--border);
+        border-radius:18px;
+        overflow:hidden;
+        display:flex;
+        flex-direction:column;
+        min-height:0;
+        box-shadow:0 18px 44px rgba(17, 24, 39, 0.05);
+        backdrop-filter:blur(10px);
+    }
+
+    [data-theme="dark"] .panel {
+        background:linear-gradient(180deg, rgba(16, 24, 35, 0.95), rgba(11, 18, 28, 0.99));
+        border-color:rgba(65, 79, 97, 0.72);
+        box-shadow:0 24px 50px rgba(0, 0, 0, 0.30);
+    }
+  .panel-head { padding:14px 20px 10px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-shrink:0; }
+  .panel-title { font-family:'DM Mono',monospace; font-size:10px; color:var(--text-3); text-transform:uppercase; letter-spacing:1.5px; }
+  .panel-body { padding:16px 20px; flex:1; min-height:0; overflow:auto; }
+
+  /* BILLING CARDS inside left panel */
+  .bill-cards { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:16px; }
+    .bill-card {
+        padding:14px 16px;
+        border-radius:14px;
+        border:1px solid var(--border);
+        background:linear-gradient(180deg, color-mix(in srgb, var(--bg-card) 98%, transparent), color-mix(in srgb, var(--bg) 18%, var(--bg-card)));
+        transition:transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .bill-card:hover { transform:translateY(-1px); border-color:var(--border-hover); box-shadow:0 16px 32px rgba(17, 24, 39, 0.05); }
+
+    [data-theme="dark"] .bill-card {
+        background:linear-gradient(180deg, rgba(22, 33, 47, 0.97), rgba(12, 19, 29, 0.99));
+        border-color:rgba(73, 87, 104, 0.56);
+    }
+
+    [data-theme="dark"] .bill-card:hover { box-shadow:0 18px 34px rgba(0, 0, 0, 0.28); }
+  .bill-card .provider { font-family:'DM Mono',monospace; font-size:9px; text-transform:uppercase; letter-spacing:1px; margin-bottom:8px; }
+  .bill-card.copilot .provider { color:var(--orange); }
+  .bill-card.claude .provider { color:var(--violet); }
+  .bill-card.total .provider { color:var(--cyan); }
+  .bill-card .amount { font-size:22px; font-weight:700; letter-spacing:-1px; }
+  .bill-card .inr { font-family:'DM Mono',monospace; font-size:10px; color:var(--text-3); margin-top:2px; }
+  .bill-card .details { margin-top:10px; padding-top:8px; border-top:1px solid var(--border); display:flex; flex-direction:column; gap:4px; }
+  .bill-card .row { display:flex; justify-content:space-between; font-family:'DM Mono',monospace; font-size:10px; }
+  .bill-card .row .k { color:var(--text-3); }
+  .bill-card .row .v { color:var(--text-2); }
+
+  /* SPLIT BAR */
+  .split-bar { margin-top:4px; }
+  .split-track { height:24px; border-radius:6px; background:var(--bar-bg); display:flex; overflow:hidden; margin-bottom:6px; }
+  .split-seg { height:100%; display:flex; align-items:center; justify-content:center; font-family:'DM Mono',monospace; font-size:10px; font-weight:500; color:#fff; min-width:0; }
+  .split-seg.cp { background:var(--orange); }
+  .split-seg.cl { background:var(--violet); }
+  .split-labels { display:flex; justify-content:space-between; font-family:'DM Mono',monospace; font-size:9px; color:var(--text-3); }
+
+  /* RIGHT PANEL: usage stats */
+  .stat-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .stat-block {
+        padding:12px 14px;
+        border-radius:12px;
+        border:1px solid var(--border);
+        background:linear-gradient(180deg, color-mix(in srgb, var(--bg-card) 99%, transparent), color-mix(in srgb, var(--bg) 14%, var(--bg-card)));
+        transition:transform 0.18s ease, border-color 0.18s ease;
+    }
+    .stat-block:hover { transform:translateY(-1px); border-color:var(--border-hover); }
+
+    [data-theme="dark"] .stat-block {
+        background:linear-gradient(180deg, rgba(21, 32, 46, 0.97), rgba(11, 18, 28, 0.99));
+        border-color:rgba(71, 84, 101, 0.54);
+    }
+    [data-theme="dark"] .split-track, [data-theme="dark"] .mbar-track { background:#101923; }
+  .stat-block .slbl { font-family:'DM Mono',monospace; font-size:9px; color:var(--text-3); text-transform:uppercase; letter-spacing:0.8px; margin-bottom:6px; }
+  .stat-block .sval { font-size:20px; font-weight:700; letter-spacing:-0.5px; }
+  .stat-block.orange .sval { color:var(--orange); }
+  .stat-block.violet .sval { color:var(--violet); }
+  .stat-block.cyan .sval { color:var(--cyan); }
+
+  /* MONTHLY BAR CHART */
+  .monthly-bars { margin-top:14px; display:flex; flex-direction:column; gap:6px; }
+  .mbar-row { display:grid; grid-template-columns:56px 1fr 72px; align-items:center; gap:10px; }
+  .mbar-lbl { font-family:'DM Mono',monospace; font-size:10px; color:var(--text-2); }
+  .mbar-track { height:20px; border-radius:4px; background:var(--bar-bg); overflow:hidden; display:flex; }
+  .mbar-fill { height:100%; position:relative; }
+  .mbar-fill.cp { background:var(--orange); opacity:0.8; }
+  .mbar-fill.cl { background:var(--violet); opacity:0.8; }
+  .mbar-amt { font-family:'DM Mono',monospace; font-size:10px; color:var(--text-1); text-align:right; font-weight:500; }
+
+  /* FOOTER */
+  .footer-bar {
+    font-family:'DM Mono',monospace; font-size:9px; color:var(--text-3); padding:4px 0 0;
+    display:flex; justify-content:space-between; flex-shrink:0; letter-spacing:0.3px;
+  }
+
+    @media (max-width: 1180px) {
+        .main { grid-template-columns:1fr; grid-template-rows:auto auto auto; }
+        .hero-banner { grid-template-columns:1fr 1fr; }
+        .bill-cards { grid-template-columns:1fr; }
+    }
+
+    @media (max-width: 760px) {
+        .dash { padding:14px; gap:14px; }
+        .topbar { flex-direction:column; align-items:flex-start; }
+        .topbar-right, .control-cluster { width:100%; justify-content:space-between; }
+        .topbar-left h1 { font-size:28px; }
+        .subtitle { font-size:12px; }
+        .hero-banner { grid-template-columns:1fr; }
+        .hero-cell { border-right:none; border-bottom:1px solid var(--border); }
+        .hero-cell:last-child { border-bottom:none; }
+        .stat-grid { grid-template-columns:1fr; }
+        .mbar-row { grid-template-columns:52px 1fr 64px; }
+    }
+</style>
+</head>
+<body>
+<div class="dash" id="app"></div>
+<script>
+const DATA = {{ data_json }};
+let currentScope = 'all';
+let darkMode = false;
+
+function fmt(n) {
+  if(n==null)return'\u2014';if(typeof n!=='number')return String(n);
+  if(n>=1e9)return(n/1e9).toFixed(1)+'B';if(n>=1e6)return(n/1e6).toFixed(1)+'M';
+  if(n>=1e3)return(n/1e3).toFixed(1)+'K';return n.toLocaleString();
+}
+function fmtUSD(n){if(typeof n!=='number')return'\u2014';return n.toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:0});}
+function fmtUSD2(n){if(typeof n!=='number')return'\u2014';return n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function fmtINR(n){if(typeof n!=='number')return'\u2014';return n.toLocaleString('en-IN',{minimumFractionDigits:0,maximumFractionDigits:0});}
+function fmtTok(n){if(typeof n!=='number')return'\u2014';if(n>=1e9)return(n/1e9).toFixed(2)+'B';if(n>=1e6)return(n/1e6).toFixed(1)+'M';if(n>=1e3)return(n/1e3).toFixed(1)+'K';return n.toLocaleString();}
+function ml(s){const p=s.split('-');if(p.length===2){const m=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return m[parseInt(p[1])-1]+' \u2019'+p[0].slice(2);}return s;}
+function sl(s){return s==='month'?'This Month':s==='year'?'YTD':s==='all'?'All Time':s;}
+function fs(a,n){return(a||[]).find(r=>r.scope===n)||{};}
+function modelName(n){return (n||'?').replace('copilot/','').replace('copilotcli/','').replace('claude-','');}
+
+function render(){
+  const d=DATA,m=d.metadata,ba=m.billing_assumptions;
+  document.documentElement.setAttribute('data-theme',darkMode?'dark':'light');
+
+  const allB=fs(d.combined.billing,'all');
+  const allCombS=fs(d.combined.summary,'all');
+  const allClaudeS=fs(d.claude.summary,'all');
+  const allCopilotS=fs(d.copilot.summary,'all');
+
+  const copS=fs(d.copilot.summary,currentScope), claS=fs(d.claude.summary,currentScope), comS=fs(d.combined.summary,currentScope);
+  const copB=fs(d.copilot.billing,currentScope), claB=fs(d.claude.billing,currentScope), comB=fs(d.combined.billing,currentScope);
+  const totUSD=comB.total_usd_est||0;
+  const cpPct=totUSD>0?((copB.total_usd_est||0)/totUSD*100):0;
+  const clPct=totUSD>0?((claB.total_usd_est||0)/totUSD*100):0;
+
+  const mai=d.mai_telemetry||{};
+  const maiAll=mai.all_time||{};
+  const gen=new Date(m.generated_at);
+  const gs=gen.toLocaleDateString('en-US',{month:'short',day:'numeric'})+' '+gen.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+  const warnings=m.warnings||[];
+  const detectedModel=ba.claude_detected_model||(d.claude.metadata.favorite_model_all_time||'opus');
+    const recentModels=(d.copilot.metadata.recently_used_models||[]).map(modelName).join(', ');
+    const primaryCopilotModel=modelName((d.copilot.metadata.recently_used_models||['?'])[0]||'?');
+
+  document.getElementById('app').innerHTML=`
+        <div class="masthead">
+            ${warnings.length>0?`<div class="alert-banner"><span class="alert-pill">Notice</span><div class="alert-copy">${warnings.join(' &nbsp;&bull;&nbsp; ')}</div></div>`:''}
+            <div class="topbar">
+                <div class="topbar-left">
+                    <div class="eyebrow">Local AI Telemetry</div>
+                    <h1>AI Usage</h1>
+                    <div class="subtitle">Billing, session, token, and code-generation estimates built from local Copilot and Claude caches.</div>
+                    <span class="meta">${gs} &middot; $1=\u20b9${ba.usd_inr_avg_30d.toFixed(1)} &middot; Claude ${modelName(detectedModel)}${recentModels?' &middot; Copilot models: '+recentModels:''}</span>
+                </div>
+                <div class="topbar-right">
+                    <div class="control-cluster">
+                        <button class="theme-btn" onclick="toggleTheme()">${darkMode?'\u2600 Light':'\u25cf Dark'}</button>
+                        <div class="scope-toggle">
+                            <button class="scope-btn ${currentScope==='month'?'active':''}" onclick="setScope('month')">Month</button>
+                            <button class="scope-btn ${currentScope==='year'?'active':''}" onclick="setScope('year')">Year</button>
+                            <button class="scope-btn ${currentScope==='all'?'active':''}" onclick="setScope('all')">All</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="top-meta">
+                <div class="meta-chip"><span class="k">All-Time Total</span><span class="v">$${fmtUSD2(allB.total_usd_est)}</span></div>
+                <div class="meta-chip"><span class="k">Sessions</span><span class="v">${fmt(allCombS.total_sessions)}</span></div>
+                <div class="meta-chip"><span class="k">Claude Primary</span><span class="v">${modelName(detectedModel)}</span></div>
+                <div class="meta-chip"><span class="k">Copilot Primary</span><span class="v">${primaryCopilotModel}</span></div>
+                <div class="meta-chip"><span class="k">Scope</span><span class="v">${sl(currentScope)}</span></div>
+            </div>
+        </div>
+
+        <div class="main">
+            <div class="hero-banner">
+                <div class="hero-cell">
+                    <div class="lbl">All-Time Cost</div>
+                    <div class="hero-cost-row">
+                        <div class="hero-cost-col">
+                            <div class="big usd">$${fmtUSD(allB.total_usd_est)}</div>
+                            <div class="sub">${fmt(allCombS.total_sessions)} sessions</div>
+                        </div>
+                        <div class="hero-cost-col">
+                            <div class="big inr">\u20b9${fmtINR(allB.total_inr_est)}</div>
+                            <div class="sub">${allClaudeS.active_days||0}d active</div>
+                        </div>
+                    </div>
+        </div>
+        <div class="hero-cell">
+          <div class="lbl">All-Time Tokens</div>
+          <div class="big tok">${fmtTok(allCombS.known_tokens_est)}</div>
+          <div class="sub">Opus ${fmtTok(allCombS.claude_tokens)} &middot; GPT ${fmtTok(allCombS.copilot_output_tokens)}</div>
+        </div>
+        <div class="hero-cell">
+          <div class="lbl">Opus Cost</div>
+          <div class="big opus">$${fmtUSD(allB.claude_usd_est)}</div>
+          <div class="sub">\u20b9${fmtINR(allB.claude_usd_est * ba.usd_inr_avg_30d)} &middot; ${fmt(allClaudeS.sessions)} sess &middot; ${(ba.claude_detected_model||'opus').replace('claude-','').split('-').slice(0,2).join('-')}</div>
+        </div>
+        <div class="hero-cell">
+          <div class="lbl">Copilot Cost</div>
+          <div class="big gpt">$${fmtUSD(allB.copilot_usd_est)}</div>
+                    <div class="sub">\u20b9${fmtINR(allB.copilot_usd_est * ba.usd_inr_avg_30d)} &middot; ${fmt(allCopilotS.sessions)} sess &middot; ${primaryCopilotModel.split('-').slice(0,3).join('-')||'?'}</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Billing &middot; ${sl(currentScope)}</span>
+        </div>
+        <div class="panel-body">
+          <div class="bill-cards">
+            <div class="bill-card copilot">
+              <div class="provider">Copilot</div>
+              <div class="amount">$${fmtUSD2(copB.total_usd_est)}</div>
+              <div class="inr">\u20b9${fmtINR(copB.total_inr_est)}</div>
+              <div class="details">
+                <div class="row"><span class="k">Seat</span><span class="v">$${fmtUSD2(copB.seat_usd_est)}</span></div>
+                <div class="row"><span class="k">Overage</span><span class="v">$${fmtUSD2(copB.overage_usd_est)}</span></div>
+                <div class="row"><span class="k">Requests</span><span class="v">${fmt(copB.weighted_premium_requests_est)}</span></div>
+                ${copS.favorite_model?`<div class="row"><span class="k">Model</span><span class="v" style="font-size:9px">${copS.favorite_model.replace('copilot/','').replace('copilotcli/','')}</span></div>`:''}
+              </div>
+            </div>
+            <div class="bill-card claude">
+              <div class="provider">Claude</div>
+              <div class="amount">$${fmtUSD2(claB.total_usd_est)}</div>
+              <div class="inr">\u20b9${fmtINR(claB.total_inr_est)}</div>
+              <div class="details">
+                <div class="row"><span class="k">Input</span><span class="v">${fmtTok(claB.est_input_tokens)}</span></div>
+                <div class="row"><span class="k">Output</span><span class="v">${fmtTok(claB.est_output_tokens)}</span></div>
+                <div class="row"><span class="k">Rate in/out</span><span class="v">$${ba.claude_in_rate_usd_per_mtok}/$${ba.claude_out_rate_usd_per_mtok}</span></div>
+                ${ba.claude_detected_model?`<div class="row"><span class="k">Model</span><span class="v" style="font-size:9px">${ba.claude_detected_model.replace('claude-','')}</span></div>`:''}
+              </div>
+            </div>
+            <div class="bill-card total">
+              <div class="provider">Combined</div>
+              <div class="amount">$${fmtUSD2(comB.total_usd_est)}</div>
+              <div class="inr">\u20b9${fmtINR(comB.total_inr_est)}</div>
+              <div class="details">
+                <div class="row"><span class="k">Copilot</span><span class="v">${cpPct.toFixed(0)}%</span></div>
+                <div class="row"><span class="k">Claude</span><span class="v">${clPct.toFixed(0)}%</span></div>
+                <div class="row"><span class="k">Sessions</span><span class="v">${fmt(comS.total_sessions)}</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="split-bar">
+            <div class="split-track">
+              <div class="split-seg cp" style="width:${cpPct}%">${cpPct>10?cpPct.toFixed(0)+'%':''}</div>
+              <div class="split-seg cl" style="width:${clPct}%">${clPct>10?clPct.toFixed(0)+'%':''}</div>
+            </div>
+            <div class="split-labels"><span>Copilot $${fmtUSD(copB.total_usd_est)}</span><span>Claude $${fmtUSD(claB.total_usd_est)}</span></div>
+          </div>
+
+          ${d.combined.billing_monthly&&d.combined.billing_monthly.length>0?`
+          <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);">
+            <div class="panel-title" style="margin-bottom:10px;">Monthly</div>
+            <div class="monthly-bars">
+              ${(d.combined.billing_monthly||[]).map(r=>{
+                const mx=Math.max(...(d.combined.billing_monthly||[]).map(x=>x.total_usd_est||0));
+                const t=r.total_usd_est||0,cp=r.copilot_usd_est||0,cl=r.claude_usd_est||0;
+                const w=mx>0?(t/mx*90):0;
+                const cpW=t>0?(cp/t*100):0,clW=t>0?(cl/t*100):0;
+                return '<div class="mbar-row"><div class="mbar-lbl">'+ml(r.scope)+'</div><div class="mbar-track"><div class="mbar-fill cp" style="width:'+cpW*w/100+'%"></div><div class="mbar-fill cl" style="width:'+clW*w/100+'%"></div></div><div class="mbar-amt">$'+fmtUSD(t)+'</div></div>';
+              }).join('')}
+            </div>
+          </div>
+          `:''}
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Usage &middot; ${sl(currentScope)}</span>
+        </div>
+        <div class="panel-body">
+          <div class="stat-grid">
+            <div class="stat-block orange"><div class="slbl">Copilot Tokens</div><div class="sval">${fmtTok(copS.assistant_output_tokens)}</div></div>
+            <div class="stat-block violet"><div class="slbl">Claude Tokens</div><div class="sval">${fmtTok(claS.total_tokens)}</div></div>
+            <div class="stat-block orange"><div class="slbl">Copilot Sessions</div><div class="sval">${fmt(copS.sessions)}</div></div>
+            <div class="stat-block violet"><div class="slbl">Claude Sessions</div><div class="sval">${fmt(claS.sessions)}</div></div>
+            <div class="stat-block orange"><div class="slbl">Premium Requests</div><div class="sval">${fmt(copS.premium_requests_est)}</div></div>
+            <div class="stat-block violet"><div class="slbl">Messages</div><div class="sval">${fmt(claS.messages)}</div></div>
+            <div class="stat-block orange"><div class="slbl">Asst Messages</div><div class="sval">${fmt(copS.assistant_messages)}</div></div>
+            <div class="stat-block violet"><div class="slbl">Tool Calls</div><div class="sval">${fmt(claS.tool_calls)}</div></div>
+            <div class="stat-block cyan"><div class="slbl">Total Tokens</div><div class="sval">${fmtTok(comS.known_tokens_est)}</div></div>
+            <div class="stat-block cyan"><div class="slbl">Total Sessions</div><div class="sval">${fmt(comS.total_sessions)}</div></div>
+          </div>
+
+          ${d.combined.monthly&&d.combined.monthly.length>0?`
+          <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);">
+            <div class="panel-title" style="margin-bottom:10px;">Monthly Sessions & Tokens</div>
+            <div style="display:flex;flex-direction:column;gap:4px;">
+              ${(d.combined.monthly||[]).map(r=>{
+                const bill=fs(d.combined.billing_monthly||[],r.scope);
+                return '<div style="display:grid;grid-template-columns:56px repeat(5,1fr);gap:8px;font-family:DM Mono,monospace;font-size:10px;padding:4px 0;border-bottom:1px solid var(--border);align-items:center;"><span style="color:var(--text-2)">'+ml(r.scope)+'</span><span style="color:var(--orange)">'+fmtTok(r.copilot_output_tokens)+'</span><span style="color:var(--violet)">'+fmtTok(r.claude_tokens)+'</span><span style="color:var(--text-2)">'+fmt(r.total_sessions)+' sess</span><span style="color:var(--text-1);font-weight:500">$'+fmtUSD(bill.total_usd_est)+'</span><span style="color:var(--text-3)">\u20b9'+fmtINR(bill.total_inr_est)+'</span></div>';
+              }).join('')}
+            </div>
+          </div>
+          `:''}
+
+          ${maiAll.sessions>0?`
+          <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);">
+            <div class="panel-title" style="margin-bottom:10px;">Code Generation (Claude Code)</div>
+            <div class="stat-grid" style="grid-template-columns:1fr 1fr 1fr;">
+              <div class="stat-block violet"><div class="slbl">Lines Written</div><div class="sval">${fmt(maiAll.lines_generated)}</div></div>
+              <div class="stat-block violet"><div class="slbl">Lines Removed</div><div class="sval">${fmt(maiAll.lines_removed)}</div></div>
+              <div class="stat-block cyan"><div class="slbl">Net Lines</div><div class="sval">${fmt((maiAll.lines_generated||0)-(maiAll.lines_removed||0))}</div></div>
+            </div>
+          </div>
+          `:''}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function setScope(s){currentScope=s;render();}
+function toggleTheme(){darkMode=!darkMode;render();}
+render();
+</script>
+</body>
+</html>
