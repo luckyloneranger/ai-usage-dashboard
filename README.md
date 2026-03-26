@@ -1,11 +1,12 @@
 # AI Usage Dashboard
 
-Track GitHub Copilot, Claude Code, and MAI Telemetry usage from local caches. Estimates billing costs (USD + configurable local currency) and generates dashboards in multiple output formats.
+Track GitHub Copilot, Claude Code, and MAI Telemetry usage from local caches. Estimates billing costs (USD + configurable local currency) and generates dashboards with Chart.js visualizations.
 
 ## Installation
 
 ```bash
-git clone <repo-url> && cd copilot-usage
+git clone https://github.com/luckyloneranger/ai-usage-dashboard.git
+cd ai-usage-dashboard
 pip install -e ".[dev]"
 ```
 
@@ -17,7 +18,7 @@ Requires Python 3.9+. No API keys needed — all data is read from local caches.
 # Rich terminal summary (default)
 ai-usage
 
-# Live HTML dashboard at localhost:9120 (refreshes data on reload)
+# Live HTML dashboard with charts (opens in browser, refreshes on reload)
 ai-usage --html
 
 # Machine-readable JSON to stdout
@@ -25,6 +26,9 @@ ai-usage --json
 
 # CSV files (billing.csv + usage.csv)
 ai-usage --csv output/
+
+# Static HTML file
+ai-usage --html-file report.html
 ```
 
 ### CLI Flags
@@ -40,6 +44,28 @@ ai-usage --csv output/
 | `--port PORT` | Port for the dashboard server (default: 9120) |
 | `--no-open` | Don't open browser automatically |
 | `--config PATH` | Path to TOML config file (default: `~/.ai-usage/config.toml`) |
+
+## Dashboard
+
+The HTML dashboard (`--html`) includes:
+
+- **Summary panels** — billing, sessions, tokens for Copilot and Claude
+- **Cost Trend** — daily spending line chart
+- **Model Breakdown** — token usage by model (doughnut chart)
+- **Token Timeline** — daily token consumption (stacked bar chart)
+- **Spend Forecast** — projected monthly cost based on recent usage
+- **Dark/Light theme** toggle and **Month/Year/All** scope filter
+
+## Supported Editors
+
+Data is automatically collected from all installed VS Code variants:
+
+- VS Code (stable)
+- VS Code Insiders
+- Cursor
+- VSCodium
+- Windsurf
+- Flatpak installs (Linux)
 
 ## Configuration
 
@@ -68,35 +94,23 @@ Configuration priority: CLI flags > environment variables > TOML file > defaults
 
 ### Environment Variables
 
-For backward compatibility, these environment variables are also supported:
-
-| Variable | Config equivalent |
-|----------|------------------|
-| `COPILOT_ENTERPRISE_SEAT_USD_PER_MONTH` | `copilot.enterprise_seat_usd_per_month` |
-| `COPILOT_PREMIUM_REQUEST_USD` | `copilot.premium_request_usd` |
-| `COPILOT_ENTERPRISE_INCLUDED_REQUESTS_PER_MONTH` | `copilot.included_requests_per_month` |
-| `COPILOT_GPT54_XHIGH_MULTIPLIER` | `copilot.gpt54_xhigh_multiplier` |
-| `CLAUDE_OPUS46_INPUT_USD_PER_MTOK` | `claude.input_usd_per_mtok` |
-| `CLAUDE_OPUS46_OUTPUT_USD_PER_MTOK` | `claude.output_usd_per_mtok` |
-| `CLAUDE_OUTPUT_INPUT_RATIO` | `claude.output_input_ratio` |
-| `USD_INR_FALLBACK_30D` | `general.fx_fallback_rate` |
-| `VSCODE_GLOBAL_STORAGE` | Override VS Code data directory |
-| `CLAUDE_HOME` | Override Claude data directory |
+| Variable | Description |
+|----------|-------------|
+| `VSCODE_GLOBAL_STORAGE` | Override VS Code data directory (skips multi-editor scan) |
+| `CLAUDE_HOME` | Override Claude data directory (default: `~/.claude`) |
 | `COPILOT_SESSION_DIR` | Override Copilot CLI session directory |
-
-## Supported Providers
-
-- **copilot** — GitHub Copilot. Reads CLI sessions and VS Code state databases/session files.
-- **claude** — Claude Code. Reads stats-cache.json and per-session token data.
-- **mai** — MAI Telemetry. Reads lines-of-code metrics from the VS Code MAI extension cache.
-
-All paths are resolved cross-platform (macOS, Windows, Linux).
+| `COPILOT_ENTERPRISE_SEAT_USD_PER_MONTH` | Copilot seat cost |
+| `COPILOT_PREMIUM_REQUEST_USD` | Copilot premium request cost |
+| `CLAUDE_OPUS46_INPUT_USD_PER_MTOK` | Claude input token rate |
+| `CLAUDE_OPUS46_OUTPUT_USD_PER_MTOK` | Claude output token rate |
+| `CLAUDE_OUTPUT_INPUT_RATIO` | Fallback output:input ratio |
+| `USD_INR_FALLBACK_30D` | Fallback FX rate |
 
 ## How It Works
 
-1. **Collect** — Each provider reads its local cache files (no network calls for data).
-2. **Bill** — Billing is estimated using configurable pricing tables. Claude model pricing is auto-detected from your most-used model. FX rates are fetched from `frankfurter.app` (with a fallback).
-3. **Render** — Results are formatted as a terminal table, live HTML dashboard, JSON, or CSV.
+1. **Collect** — Providers scan local caches across all installed editors (no network calls for data).
+2. **Bill** — Billing is estimated using configurable pricing tables. Claude model pricing is auto-detected. FX rates are fetched from `frankfurter.app` (with fallback).
+3. **Render** — Results are formatted as terminal tables, a live Chart.js dashboard, JSON, or CSV.
 
 ## Development
 
