@@ -10,6 +10,7 @@ from ai_usage.billing.pricing import detect_pricing
 from ai_usage.config import Config
 from ai_usage.helpers import month_key, month_keys_for_scope, parse_ts, scope_names
 from ai_usage.models import SCOPES, BillingEstimate, ProviderResult, UsageBucket
+from ai_usage.paths import claude_data_dir
 
 STALE_CACHE_DAYS = 7
 
@@ -23,9 +24,9 @@ class ClaudeProvider:
         session_meta_path: Path | None = None,
     ) -> ProviderResult:
         if stats_cache_path is None:
-            stats_cache_path = Path.home() / ".claude" / "stats-cache.json"
+            stats_cache_path = claude_data_dir() / "stats-cache.json"
         if session_meta_path is None:
-            session_meta_path = Path.home() / ".claude" / "usage-data" / "session-meta"
+            session_meta_path = claude_data_dir() / "usage-data" / "session-meta"
 
         sessions = {s: 0 for s in SCOPES}
         messages = {s: 0 for s in SCOPES}
@@ -148,6 +149,13 @@ class ClaudeProvider:
                 active_days=m["active_days"],
                 favorite_model=favorite,
             )
+
+        if (
+            sessions["all"] == 0
+            and tokens["all"] == 0
+            and not warnings
+        ):
+            warnings.append("No Claude Code data found. Run 'claude /stats' to generate usage data.")
 
         return ProviderResult(
             provider_name=self.name,

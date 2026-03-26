@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import json
-import os
-import platform
 from pathlib import Path
 
 from ai_usage.config import Config
 from ai_usage.helpers import month_key, ts_from_ms
 from ai_usage.models import BillingEstimate, ProviderResult, UsageBucket
+from ai_usage.paths import vscode_global_storage
 
 
 class MAITelemetryProvider:
@@ -17,7 +16,7 @@ class MAITelemetryProvider:
 
     def collect(self, cache_dir: Path | None = None) -> ProviderResult:
         if cache_dir is None:
-            cache_dir = _default_mai_cache_dir()
+            cache_dir = vscode_global_storage() / "mai-engineeringsystems.mai-ai-telemetry" / "claudecode-cache"
 
         total_lines_gen = 0
         total_chars_gen = 0
@@ -71,17 +70,3 @@ class MAITelemetryProvider:
         self, result: ProviderResult, fx_rate: float, config: Config
     ) -> list[BillingEstimate]:
         return []  # MAI has no billing
-
-
-def _default_mai_cache_dir() -> Path:
-    home = Path.home()
-    system = platform.system()
-    if system == "Windows":
-        appdata = Path(os.environ.get("APPDATA", home / "AppData" / "Roaming"))
-        base = appdata / "Code" / "User" / "globalStorage"
-    elif system == "Darwin":
-        base = home / "Library" / "Application Support" / "Code" / "User" / "globalStorage"
-    else:
-        xdg = os.environ.get("XDG_CONFIG_HOME", home / ".config")
-        base = Path(xdg) / "Code" / "User" / "globalStorage"
-    return base / "mai-engineeringsystems.mai-ai-telemetry" / "claudecode-cache"

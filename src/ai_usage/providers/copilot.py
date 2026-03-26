@@ -11,24 +11,7 @@ from pathlib import Path
 from ai_usage.config import Config
 from ai_usage.helpers import month_key, month_keys_for_scope, parse_ts, scope_names, ts_from_ms
 from ai_usage.models import SCOPES, BillingEstimate, ProviderResult, UsageBucket
-
-import platform
-import os
-
-
-def _default_vscode_global_storage() -> Path:
-    home = Path.home()
-    override = os.environ.get("VSCODE_GLOBAL_STORAGE")
-    if override:
-        return Path(override)
-    system = platform.system()
-    if system == "Windows":
-        appdata = Path(os.environ.get("APPDATA", home / "AppData" / "Roaming"))
-        return appdata / "Code" / "User" / "globalStorage"
-    if system == "Darwin":
-        return home / "Library" / "Application Support" / "Code" / "User" / "globalStorage"
-    xdg = os.environ.get("XDG_CONFIG_HOME", home / ".config")
-    return Path(xdg) / "Code" / "User" / "globalStorage"
+from ai_usage.paths import vscode_global_storage, copilot_cli_session_dir
 
 
 class CopilotProvider:
@@ -41,9 +24,9 @@ class CopilotProvider:
         vscode_state_db_paths: list[Path] | None = None,
     ) -> ProviderResult:
         if cli_session_path is None:
-            cli_session_path = Path.home() / ".copilot" / "session-state"
+            cli_session_path = copilot_cli_session_dir()
 
-        gs = _default_vscode_global_storage()
+        gs = vscode_global_storage()
         if vscode_session_dirs is None:
             vscode_session_dirs = []
             ew = gs / "emptyWindowChatSessions"
@@ -120,37 +103,36 @@ class CopilotProvider:
         # VS Code state DBs (session index)
         for db_path in vscode_state_db_paths:
             try:
-                conn = sqlite3.connect(str(db_path))
-                cur = conn.cursor()
-                # Recently used models
-                cur.execute("SELECT value FROM ItemTable WHERE key='chatModelRecentlyUsed'")
-                row = cur.fetchone()
-                if row:
-                    try:
-                        metadata["recently_used_models"] = json.loads(row[0]) or []
-                    except Exception:
-                        pass
-                # Session index
-                cur.execute("SELECT value FROM ItemTable WHERE key='chat.ChatSessionStore.index'")
-                row = cur.fetchone()
-                if row:
-                    store = json.loads(row[0])
-                    for entry in (store.get("entries") or {}).values():
-                        if entry.get("isEmpty"):
-                            continue
-                        timing = entry.get("timing") or {}
-                        ms = timing.get("startTime") or timing.get("created") or timing.get("lastRequestStarted")
-                        ts = ts_from_ms(ms)
-                        if ts is None:
-                            continue
-                        sid = entry.get("sessionId", "")
-                        key = month_key(ts)
-                        if key not in monthly_data:
-                            monthly_data[key] = _empty_monthly()
-                        for s in scope_names(ts):
-                            session_ids[s].add(sid)
-                        monthly_data[key]["session_ids"].add(sid)
-                conn.close()
+                with sqlite3.connect(str(db_path)) as conn:
+                    cur = conn.cursor()
+                    # Recently used models
+                    cur.execute("SELECT value FROM ItemTable WHERE key='chatModelRecentlyUsed'")
+                    row = cur.fetchone()
+                    if row:
+                        try:
+                            metadata["recently_used_models"] = json.loads(row[0]) or []
+                        except Exception:
+                            pass
+                    # Session index
+                    cur.execute("SELECT value FROM ItemTable WHERE key='chat.ChatSessionStore.index'")
+                    row = cur.fetchone()
+                    if row:
+                        store = json.loads(row[0])
+                        for entry in (store.get("entries") or {}).values():
+                            if entry.get("isEmpty"):
+                                continue
+                            timing = entry.get("timing") or {}
+                            ms = timing.get("startTime") or timing.get("created") or timing.get("lastRequestStarted")
+                            ts = ts_from_ms(ms)
+                            if ts is None:
+                                continue
+                            sid = entry.get("sessionId", "")
+                            key = month_key(ts)
+                            if key not in monthly_data:
+                                monthly_data[key] = _empty_monthly()
+                            for s in scope_names(ts):
+                                session_ids[s].add(sid)
+                            monthly_data[key]["session_ids"].add(sid)
             except Exception:
                 pass
 
