@@ -58,6 +58,7 @@ def run_pipeline(
             metadata=raw_result.metadata,
             summary=raw_result.summary,
             monthly=raw_result.monthly,
+            daily=raw_result.daily,
             billing_summary=scope_billing,
             billing_monthly=monthly_billing,
             warnings=raw_result.warnings,
