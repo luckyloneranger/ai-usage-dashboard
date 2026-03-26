@@ -52,12 +52,6 @@ class Config:
     claude_input_usd_per_mtok: Optional[float] = None
     claude_output_usd_per_mtok: Optional[float] = None
 
-    # Runtime (set by CLI, not from config file)
-    scope: Optional[str] = None
-    output_format: str = "terminal"
-    output_path: Optional[str] = None
-    no_open: bool = False
-
 
 def load_config(
     config_path: Optional[Path] = None,

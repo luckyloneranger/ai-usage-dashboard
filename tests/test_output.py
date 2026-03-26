@@ -2,7 +2,6 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ai_usage.config import Config
 from ai_usage.models import BillingEstimate, DashboardResult, ProviderResult, UsageBucket
 from ai_usage.output.json_out import render_json
 from ai_usage.output.csv_out import render_csv

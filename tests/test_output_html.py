@@ -1,7 +1,6 @@
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ai_usage.config import Config
 from ai_usage.models import BillingEstimate, DashboardResult, ProviderResult, UsageBucket
 from ai_usage.output.html import render_html
 

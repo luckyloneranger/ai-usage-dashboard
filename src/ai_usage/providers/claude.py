@@ -12,8 +12,6 @@ from ai_usage.helpers import month_key, month_keys_for_scope, parse_ts, scope_na
 from ai_usage.models import SCOPES, BillingEstimate, ProviderResult, UsageBucket
 from ai_usage.paths import claude_data_dir
 
-STALE_CACHE_DAYS = 7
-
 
 class ClaudeProvider:
     name = "claude"
@@ -188,8 +186,6 @@ class ClaudeProvider:
             _, out_rate = detect_pricing(favorite_model)
 
         ratio = config.claude_output_input_ratio
-        sm_input = meta.get("session_meta_input", {})
-        sm_output = meta.get("session_meta_output", {})
         sm_monthly = meta.get("session_meta_monthly", {})
         all_time_input = meta.get("all_time_input_tokens", 0)
         all_time_output = meta.get("all_time_output_tokens", 0)

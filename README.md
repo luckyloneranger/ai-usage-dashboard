@@ -17,26 +17,28 @@ Requires Python 3.9+. No API keys needed — all data is read from local caches.
 # Rich terminal summary (default)
 ai-usage
 
-# Interactive HTML dashboard (opens in browser)
+# Live HTML dashboard at localhost:9120 (refreshes data on reload)
 ai-usage --html
 
 # Machine-readable JSON to stdout
 ai-usage --json
 
-# CSV files (billing.csv + usage.csv written to ~/.ai-usage/)
-ai-usage --csv
+# CSV files (billing.csv + usage.csv)
+ai-usage --csv output/
 ```
 
 ### CLI Flags
 
 | Flag | Description |
 |------|-------------|
-| `--html` | Generate an HTML dashboard and open it in the browser |
+| `--html` | Start a live dashboard server at localhost:9120 (data refreshes on reload) |
+| `--html-file PATH` | Write a static HTML dashboard file to PATH |
 | `--json` | Output raw JSON to stdout |
-| `--csv` | Write CSV files to `~/.ai-usage/` |
+| `--csv DIR` | Write CSV files (billing.csv + usage.csv) to DIR |
 | `--scope SCOPE` | Filter to a single scope: `month`, `year`, or `all` |
 | `--providers LIST` | Comma-separated provider list (default: `copilot,claude,mai`) |
-| `--no-open` | Write HTML file but don't open the browser |
+| `--port PORT` | Port for the dashboard server (default: 9120) |
+| `--no-open` | Don't open browser automatically |
 | `--config PATH` | Path to TOML config file (default: `~/.ai-usage/config.toml`) |
 
 ## Configuration
@@ -78,18 +80,23 @@ For backward compatibility, these environment variables are also supported:
 | `CLAUDE_OPUS46_OUTPUT_USD_PER_MTOK` | `claude.output_usd_per_mtok` |
 | `CLAUDE_OUTPUT_INPUT_RATIO` | `claude.output_input_ratio` |
 | `USD_INR_FALLBACK_30D` | `general.fx_fallback_rate` |
+| `VSCODE_GLOBAL_STORAGE` | Override VS Code data directory |
+| `CLAUDE_HOME` | Override Claude data directory |
+| `COPILOT_SESSION_DIR` | Override Copilot CLI session directory |
 
 ## Supported Providers
 
-- **copilot** — GitHub Copilot. Reads CLI sessions (`~/.copilot/session-state/`) and VS Code state databases/session files.
-- **claude** — Claude Code. Reads `~/.claude/stats-cache.json` and per-session token data from `~/.claude/usage-data/session-meta/`.
+- **copilot** — GitHub Copilot. Reads CLI sessions and VS Code state databases/session files.
+- **claude** — Claude Code. Reads stats-cache.json and per-session token data.
 - **mai** — MAI Telemetry. Reads lines-of-code metrics from the VS Code MAI extension cache.
+
+All paths are resolved cross-platform (macOS, Windows, Linux).
 
 ## How It Works
 
 1. **Collect** — Each provider reads its local cache files (no network calls for data).
 2. **Bill** — Billing is estimated using configurable pricing tables. Claude model pricing is auto-detected from your most-used model. FX rates are fetched from `frankfurter.app` (with a fallback).
-3. **Render** — Results are formatted as a terminal table, HTML dashboard, JSON, or CSV.
+3. **Render** — Results are formatted as a terminal table, live HTML dashboard, JSON, or CSV.
 
 ## Development
 

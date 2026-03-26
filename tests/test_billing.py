@@ -1,4 +1,4 @@
-from ai_usage.billing.pricing import detect_pricing, MODEL_PRICING
+from ai_usage.billing.pricing import detect_pricing
 from ai_usage.billing.fx import fetch_fx_rate
 
 
