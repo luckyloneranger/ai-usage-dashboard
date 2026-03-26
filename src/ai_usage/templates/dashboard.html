@@ -572,7 +572,7 @@ function render(){
             <div style="display:flex;flex-direction:column;gap:4px;">
               ${(d.combined.monthly||[]).map(r=>{
                 const bill=fs(d.combined.billing_monthly||[],r.scope);
-                return '<div style="display:grid;grid-template-columns:56px repeat(5,1fr);gap:8px;font-family:DM Mono,monospace;font-size:10px;padding:4px 0;border-bottom:1px solid var(--border);align-items:center;"><span style="color:var(--text-2)">'+ml(r.scope)+'</span><span style="color:var(--orange)">'+fmtTok(r.copilot_output_tokens)+'</span><span style="color:var(--violet)">'+fmtTok(r.claude_tokens)+'</span><span style="color:var(--text-2)">'+fmt(r.total_sessions)+' sess</span><span style="color:var(--text-1);font-weight:500">$'+fmtUSD(bill.total_usd_est)+'</span><span style="color:var(--text-3)">${localSym()}'+fmtLocal(bill.total_inr_est)+'</span></div>';
+                return '<div style="display:grid;grid-template-columns:56px repeat(5,1fr);gap:8px;font-family:DM Mono,monospace;font-size:10px;padding:4px 0;border-bottom:1px solid var(--border);align-items:center;"><span style="color:var(--text-2)">'+ml(r.scope)+'</span><span style="color:var(--orange)">'+fmtTok(r.copilot_output_tokens)+'</span><span style="color:var(--violet)">'+fmtTok(r.claude_tokens)+'</span><span style="color:var(--text-2)">'+fmt(r.total_sessions)+' sess</span><span style="color:var(--text-1);font-weight:500">$'+fmtUSD(bill.total_usd_est)+'</span><span style="color:var(--text-3)">'+localSym()+fmtLocal(bill.total_inr_est)+'</span></div>';
               }).join('')}
             </div>
           </div>
