@@ -21,15 +21,16 @@ def render_terminal(result: DashboardResult, scope: str | None = None) -> None:
     table = Table(title="Billing Summary", show_header=True, header_style="bold cyan")
     table.add_column("Scope", style="dim")
     table.add_column("USD", justify="right", style="green")
-    table.add_column(result.local_currency, justify="right", style="yellow")
+    show_local = result.local_currency != "USD"
+    if show_local:
+        table.add_column(result.local_currency, justify="right", style="yellow")
     for b in result.combined_billing:
         if scope and b.scope not in (scope, ):
             continue
-        table.add_row(
-            b.scope,
-            f"${b.total_usd:,.2f}",
-            f"{b.total_local:,.0f}",
-        )
+        row = [b.scope, f"${b.total_usd:,.2f}"]
+        if show_local:
+            row.append(f"{b.total_local:,.0f}")
+        table.add_row(*row)
     console.print(table)
     console.print()
 
