@@ -366,10 +366,11 @@
     font-family:'DM Mono',monospace; font-size:10px; color:var(--text-3);
     text-transform:uppercase; letter-spacing:1.5px;
   }
-  .chart-panel .chart-body { padding:16px 20px; flex:1; position:relative; min-height:260px; }
+  .chart-panel .chart-body { padding:16px 20px; position:relative; height:280px; }
+  .chart-panel .chart-body canvas { width:100% !important; height:100% !important; }
   .forecast-label {
     font-family:'DM Mono',monospace; font-size:11px; color:var(--cyan);
-    margin-top:8px; text-align:center;
+    padding:0 20px 14px; text-align:center;
   }
 </style>
 </head>
@@ -606,7 +607,8 @@ function render(){
         </div>
         <div class="chart-panel">
           <div class="chart-head"><span class="chart-title">Spend Forecast</span></div>
-          <div class="chart-body"><canvas id="forecastChart"></canvas><div class="forecast-label" id="forecastLabel"></div></div>
+          <div class="chart-body"><canvas id="forecastChart"></canvas></div>
+          <div class="forecast-label" id="forecastLabel"></div>
         </div>
       </div>
     </div>
@@ -657,7 +659,7 @@ function renderCharts(){
   // Chart options shared
   const gridColor=border;
   const tickColor=text3;
-  const commonOpts={responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:text2,font:{family:'DM Mono',size:10}}}},scales:{x:{ticks:{color:tickColor,font:{family:'DM Mono',size:9},maxRotation:45},grid:{color:gridColor,lineWidth:0.5}},y:{ticks:{color:tickColor,font:{family:'DM Mono',size:9}},grid:{color:gridColor,lineWidth:0.5}}}};
+  const commonOpts={responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:text2,font:{family:'DM Mono',size:10}}}},scales:{x:{ticks:{color:tickColor,font:{family:'DM Mono',size:9},maxRotation:45},grid:{color:gridColor,lineWidth:0.5}},y:{beginAtZero:true,ticks:{color:tickColor,font:{family:'DM Mono',size:9}},grid:{color:gridColor,lineWidth:0.5}}}};
 
   // 1. Cost Trend
   const costCtx=document.getElementById('costTrendChart');
