@@ -610,6 +610,14 @@ function render(){
           <div class="chart-body"><canvas id="forecastChart"></canvas></div>
           <div class="forecast-label" id="forecastLabel"></div>
         </div>
+        <div class="chart-panel">
+          <div class="chart-head"><span class="chart-title">Cost by Model</span></div>
+          <div class="chart-body"><canvas id="costByModelChart"></canvas></div>
+        </div>
+        <div class="chart-panel">
+          <div class="chart-head"><span class="chart-title">Model Token Timeline (Claude) &middot; ${sl(currentScope)}</span></div>
+          <div class="chart-body"><canvas id="modelTokenTimelineChart"></canvas></div>
+        </div>
       </div>
     </div>
   `;
@@ -677,15 +685,19 @@ function renderCharts(){
     ]},options:{...commonOpts,plugins:{...commonOpts.plugins,tooltip:{callbacks:{label:ctx=>'$'+ctx.parsed.y.toFixed(2)}}},scales:{...commonOpts.scales,y:{...commonOpts.scales.y,ticks:{...commonOpts.scales.y.ticks,callback:v=>'$'+v.toLocaleString()}}}}}));
   }
 
-  // 2. Model Breakdown (Doughnut)
+  // 2. Model Breakdown (Doughnut) — Claude tokens + Copilot message counts
   const modelCtx=document.getElementById('modelBreakdownChart');
   if(modelCtx){
-    const tbm=(d.claude&&d.claude.tokens_by_model)||{};
-    const modelNames=Object.keys(tbm);
-    const modelTokens=Object.values(tbm);
+    const claudeTbm=(d.claude&&d.claude.tokens_by_model)||{};
+    const copilotMc=(d.copilot&&d.copilot.model_counts)||{};
+    const combined={};
+    for(const[m,v]of Object.entries(claudeTbm))combined[m]=(combined[m]||0)+v;
+    for(const[m,v]of Object.entries(copilotMc))combined[m]=(combined[m]||0)+v;
+    const modelNames=Object.keys(combined);
+    const modelValues=Object.values(combined);
     const palette=[violet,orange,cyan,green,'#f59e0b','#ec4899','#8b5cf6','#06b6d4'];
     const bgColors=modelNames.map((_,i)=>palette[i%palette.length]);
-    chartInstances.push(new Chart(modelCtx,{type:'doughnut',data:{labels:modelNames.map(n=>n.replace('claude-','').replace('copilot/','')),datasets:[{data:modelTokens,backgroundColor:bgColors,borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{color:text2,font:{family:'DM Mono',size:10},padding:12}},tooltip:{callbacks:{label:ctx=>{const v=ctx.parsed;return ' '+fmtTok(v)+' tokens'}}}}}}));
+    chartInstances.push(new Chart(modelCtx,{type:'doughnut',data:{labels:modelNames.map(n=>n.replace('claude-','').replace('copilot/','')),datasets:[{data:modelValues,backgroundColor:bgColors,borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{color:text2,font:{family:'DM Mono',size:10},padding:12}},tooltip:{callbacks:{label:ctx=>{const v=ctx.parsed;const name=modelNames[ctx.dataIndex]||'';const unit=name.startsWith('copilot')?'msgs':'tokens';return ' '+fmtTok(v)+' '+unit;}}}}}}));
   }
 
   // 3. Token Timeline (Stacked Bar)
@@ -744,6 +756,58 @@ function renderCharts(){
 
     const fcLabel=document.getElementById('forecastLabel');
     if(fcLabel)fcLabel.textContent='At this rate: ~$'+Math.round(projected).toLocaleString()+'/month';
+  }
+
+  // 5. Cost by Model (Horizontal Bar)
+  const cbmCtx=document.getElementById('costByModelChart');
+  if(cbmCtx){
+    const mio=(d.claude&&d.claude.model_input_output)||{};
+    const claudeTbm=(d.claude&&d.claude.tokens_by_model)||{};
+    const copilotMc=(d.copilot&&d.copilot.model_counts)||{};
+    const PRICING={'claude-opus-4':[5,25],'claude-opus':[15,75],'claude-sonnet-4':[3,15],'claude-sonnet-3-7':[3,15],'claude-sonnet-3-5':[3,15],'claude-sonnet':[3,15],'claude-haiku-4':[0.8,4],'claude-haiku':[0.25,1.25],'claude-3-opus':[15,75],'claude-3-5-sonnet':[3,15],'claude-3-haiku':[0.25,1.25]};
+    function getRate(m){const ml=m.toLowerCase();for(const[f,r]of Object.entries(PRICING)){if(ml.includes(f))return r;}return[5,25];}
+    const costEntries=[];
+    for(const[model,tokens]of Object.entries(claudeTbm)){
+      const rates=getRate(model);
+      let inp,out;
+      if(mio[model]){inp=mio[model].input;out=mio[model].output;}
+      else{inp=tokens;out=tokens*ratio;}
+      const cost=(inp/1e6)*rates[0]+(out/1e6)*rates[1];
+      costEntries.push({name:model.replace('claude-',''),cost,provider:'claude'});
+    }
+    const totalCopMsgs=Object.values(copilotMc).reduce((a,b)=>a+b,0);
+    const copBill=fs((d.copilot&&d.copilot.billing)||[],'all');
+    const totalCopUsd=copBill.total_usd_est||0;
+    if(totalCopMsgs>0){
+      for(const[model,count]of Object.entries(copilotMc)){
+        const cost=(count/totalCopMsgs)*totalCopUsd;
+        costEntries.push({name:model.replace('copilot/',''),cost,provider:'copilot'});
+      }
+    }
+    costEntries.sort((a,b)=>b.cost-a.cost);
+    const cbmLabels=costEntries.map(e=>e.name);
+    const cbmData=costEntries.map(e=>e.cost);
+    const cbmColors=costEntries.map(e=>e.provider==='claude'?violet:orange);
+    chartInstances.push(new Chart(cbmCtx,{type:'bar',data:{labels:cbmLabels,datasets:[{data:cbmData,backgroundColor:cbmColors,borderRadius:3}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>'$'+ctx.parsed.x.toFixed(2)}}},scales:{x:{ticks:{color:tickColor,font:{family:'DM Mono',size:9},callback:v=>'$'+v.toLocaleString()},grid:{color:gridColor,lineWidth:0.5}},y:{ticks:{color:text2,font:{family:'DM Mono',size:10}},grid:{display:false}}}}}));
+  }
+
+  // 6. Model Token Timeline (Claude — stacked bar by model per day)
+  const mttCtx=document.getElementById('modelTokenTimelineChart');
+  if(mttCtx){
+    const dtbm=(d.claude&&d.claude.daily_tokens_by_model)||{};
+    const allModels=new Set();
+    const filteredDates=Object.keys(dtbm).filter(inScope).sort();
+    filteredDates.forEach(dt=>{Object.keys(dtbm[dt]||{}).forEach(m=>allModels.add(m));});
+    const modelList=[...allModels];
+    const palette2=[violet,orange,cyan,green,'#f59e0b','#ec4899','#8b5cf6','#06b6d4'];
+    const datasets=modelList.map((model,i)=>({
+      label:model.replace('claude-',''),
+      data:filteredDates.map(dt=>(dtbm[dt]&&dtbm[dt][model])||0),
+      backgroundColor:palette2[i%palette2.length]+'cc',
+      borderRadius:2
+    }));
+    const labels=filteredDates.map(dt=>{const p=dt.split('-');return p[2]+'/'+p[1];});
+    chartInstances.push(new Chart(mttCtx,{type:'bar',data:{labels,datasets},options:{...commonOpts,plugins:{...commonOpts.plugins,tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': '+fmtTok(ctx.parsed.y)}}},scales:{...commonOpts.scales,x:{...commonOpts.scales.x,stacked:true},y:{...commonOpts.scales.y,stacked:true,ticks:{...commonOpts.scales.y.ticks,callback:v=>fmtTok(v)}}}}}));
   }
 }
 
