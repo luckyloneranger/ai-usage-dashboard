@@ -330,6 +330,7 @@
         .main { grid-template-columns:1fr; grid-template-rows:auto auto auto; }
         .hero-banner { grid-template-columns:1fr 1fr; }
         .bill-cards { grid-template-columns:1fr; }
+        .charts-grid { grid-template-columns:1fr; }
     }
 
     @media (max-width: 760px) {
@@ -344,10 +345,37 @@
         .stat-grid { grid-template-columns:1fr; }
         .mbar-row { grid-template-columns:52px 1fr 64px; }
     }
+
+  .charts-grid {
+    grid-column:1/-1; display:grid; grid-template-columns:1fr 1fr; gap:16px;
+  }
+  .chart-panel {
+    background:color-mix(in srgb, var(--bg-card) 94%, transparent);
+    border:1px solid var(--border); border-radius:18px; overflow:hidden;
+    display:flex; flex-direction:column; box-shadow:0 18px 44px rgba(17,24,39,0.05);
+  }
+  [data-theme="dark"] .chart-panel {
+    background:linear-gradient(180deg, rgba(16,24,35,0.95), rgba(11,18,28,0.99));
+    border-color:rgba(65,79,97,0.72); box-shadow:0 24px 50px rgba(0,0,0,0.30);
+  }
+  .chart-panel .chart-head {
+    padding:14px 20px 10px; border-bottom:1px solid var(--border);
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .chart-panel .chart-title {
+    font-family:'DM Mono',monospace; font-size:10px; color:var(--text-3);
+    text-transform:uppercase; letter-spacing:1.5px;
+  }
+  .chart-panel .chart-body { padding:16px 20px; flex:1; position:relative; min-height:260px; }
+  .forecast-label {
+    font-family:'DM Mono',monospace; font-size:11px; color:var(--cyan);
+    margin-top:8px; text-align:center;
+  }
 </style>
 </head>
 <body>
 <div class="dash" id="app"></div>
+<script>{% include 'chartjs.min.js' %}</script>
 <script>
 const DATA = {{ data_json }};
 let currentScope = 'all';
@@ -561,8 +589,160 @@ function render(){
           `:''}
         </div>
       </div>
+
+      <!-- CHARTS -->
+      <div class="charts-grid">
+        <div class="chart-panel">
+          <div class="chart-head"><span class="chart-title">Cost Trend &middot; \${sl(currentScope)}</span></div>
+          <div class="chart-body"><canvas id="costTrendChart"></canvas></div>
+        </div>
+        <div class="chart-panel">
+          <div class="chart-head"><span class="chart-title">Token Usage by Model</span></div>
+          <div class="chart-body"><canvas id="modelBreakdownChart"></canvas></div>
+        </div>
+        <div class="chart-panel">
+          <div class="chart-head"><span class="chart-title">Token Usage Timeline &middot; \${sl(currentScope)}</span></div>
+          <div class="chart-body"><canvas id="tokenTimelineChart"></canvas></div>
+        </div>
+        <div class="chart-panel">
+          <div class="chart-head"><span class="chart-title">Spend Forecast</span></div>
+          <div class="chart-body"><canvas id="forecastChart"></canvas><div class="forecast-label" id="forecastLabel"></div></div>
+        </div>
+      </div>
     </div>
   `;
+  setTimeout(renderCharts, 0);
+}
+
+let chartInstances = [];
+function renderCharts(){
+  chartInstances.forEach(c=>c.destroy());
+  chartInstances=[];
+  const s=getComputedStyle(document.documentElement);
+  const orange=s.getPropertyValue('--orange').trim();
+  const violet=s.getPropertyValue('--violet').trim();
+  const cyan=s.getPropertyValue('--cyan').trim();
+  const green=s.getPropertyValue('--green').trim();
+  const text2=s.getPropertyValue('--text-2').trim();
+  const text3=s.getPropertyValue('--text-3').trim();
+  const border=s.getPropertyValue('--border').trim();
+  const bgCard=s.getPropertyValue('--bg-card').trim();
+
+  const d=DATA,ba=(d.metadata.billing_assumptions||{});
+  const claudeDaily=(d.claude&&d.claude.daily)||[];
+  const copilotDaily=(d.copilot&&d.copilot.daily)||[];
+
+  // Filter by scope
+  const now=new Date();
+  function inScope(dateStr){
+    if(currentScope==='all')return true;
+    const p=dateStr.split('-');
+    const y=parseInt(p[0]),m=parseInt(p[1]);
+    if(currentScope==='year')return y===now.getFullYear();
+    if(currentScope==='month')return y===now.getFullYear()&&m===(now.getMonth()+1);
+    return true;
+  }
+  const cldF=claudeDaily.filter(r=>inScope(r.date));
+  const copF=copilotDaily.filter(r=>inScope(r.date));
+
+  // Merge dates
+  const allDates=[...new Set([...cldF.map(r=>r.date),...copF.map(r=>r.date)])].sort();
+  const cldMap=Object.fromEntries(cldF.map(r=>[r.date,r]));
+  const copMap=Object.fromEntries(copF.map(r=>[r.date,r]));
+
+  const inRate=ba.claude_in_rate_usd_per_mtok||5;
+  const outRate=ba.claude_out_rate_usd_per_mtok||25;
+  const ratio=0.12; // output:input fallback
+
+  // Chart options shared
+  const gridColor=border;
+  const tickColor=text3;
+  const commonOpts={responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:text2,font:{family:'DM Mono',size:10}}}},scales:{x:{ticks:{color:tickColor,font:{family:'DM Mono',size:9},maxRotation:45},grid:{color:gridColor,lineWidth:0.5}},y:{ticks:{color:tickColor,font:{family:'DM Mono',size:9}},grid:{color:gridColor,lineWidth:0.5}}}};
+
+  // 1. Cost Trend
+  const costCtx=document.getElementById('costTrendChart');
+  if(costCtx){
+    const claudeCosts=allDates.map(dt=>{
+      const r=cldMap[dt];if(!r)return 0;
+      const inp=r.tokens||0;const out=inp*ratio;
+      return(inp/1e6)*inRate+(out/1e6)*outRate;
+    });
+    const copilotCosts=allDates.map(dt=>{const r=copMap[dt];return r?0:0;});
+    const labels=allDates.map(dt=>{const p=dt.split('-');return p[2]+'/'+p[1];});
+    chartInstances.push(new Chart(costCtx,{type:'line',data:{labels,datasets:[
+      {label:'Claude',data:claudeCosts,borderColor:violet,backgroundColor:violet+'33',fill:true,tension:0.3,pointRadius:2},
+      {label:'Copilot',data:copilotCosts,borderColor:orange,backgroundColor:orange+'33',fill:true,tension:0.3,pointRadius:2}
+    ]},options:{...commonOpts,plugins:{...commonOpts.plugins,tooltip:{callbacks:{label:ctx=>'$'+ctx.parsed.y.toFixed(2)}}},scales:{...commonOpts.scales,y:{...commonOpts.scales.y,ticks:{...commonOpts.scales.y.ticks,callback:v=>'$'+v.toLocaleString()}}}}}));
+  }
+
+  // 2. Model Breakdown (Doughnut)
+  const modelCtx=document.getElementById('modelBreakdownChart');
+  if(modelCtx){
+    const tbm=(d.claude&&d.claude.tokens_by_model)||{};
+    const modelNames=Object.keys(tbm);
+    const modelTokens=Object.values(tbm);
+    const palette=[violet,orange,cyan,green,'#f59e0b','#ec4899','#8b5cf6','#06b6d4'];
+    const bgColors=modelNames.map((_,i)=>palette[i%palette.length]);
+    chartInstances.push(new Chart(modelCtx,{type:'doughnut',data:{labels:modelNames.map(n=>n.replace('claude-','').replace('copilot/','')),datasets:[{data:modelTokens,backgroundColor:bgColors,borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{color:text2,font:{family:'DM Mono',size:10},padding:12}},tooltip:{callbacks:{label:ctx=>{const v=ctx.parsed;return ' '+fmtTok(v)+' tokens'}}}}}}));
+  }
+
+  // 3. Token Timeline (Stacked Bar)
+  const tokCtx=document.getElementById('tokenTimelineChart');
+  if(tokCtx){
+    const claudeToks=allDates.map(dt=>{const r=cldMap[dt];return r?(r.tokens||0):0;});
+    const copilotToks=allDates.map(dt=>{const r=copMap[dt];return r?(r.tokens||0):0;});
+    const labels=allDates.map(dt=>{const p=dt.split('-');return p[2]+'/'+p[1];});
+    chartInstances.push(new Chart(tokCtx,{type:'bar',data:{labels,datasets:[
+      {label:'Claude',data:claudeToks,backgroundColor:violet+'cc',borderRadius:3},
+      {label:'Copilot',data:copilotToks,backgroundColor:orange+'cc',borderRadius:3}
+    ]},options:{...commonOpts,plugins:{...commonOpts.plugins,tooltip:{callbacks:{label:ctx=>fmtTok(ctx.parsed.y)+' tokens'}}},scales:{...commonOpts.scales,x:{...commonOpts.scales.x,stacked:true},y:{...commonOpts.scales.y,stacked:true,ticks:{...commonOpts.scales.y.ticks,callback:v=>fmtTok(v)}}}}}));
+  }
+
+  // 4. Forecast
+  const fcCtx=document.getElementById('forecastChart');
+  if(fcCtx){
+    // Use last 7 days of cost data to project
+    const recent=allDates.slice(-7);
+    const recentCosts=recent.map(dt=>{
+      const r=cldMap[dt];if(!r)return 0;
+      const inp=r.tokens||0;const out=inp*ratio;
+      return(inp/1e6)*inRate+(out/1e6)*outRate;
+    });
+    const avgDaily=recentCosts.length>0?recentCosts.reduce((a,b)=>a+b,0)/recentCosts.length:0;
+    const daysInMonth=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
+    const dayOfMonth=now.getDate();
+    const projected=avgDaily*daysInMonth;
+
+    // Build actual + projected series
+    const actualDates=allDates.filter(dt=>{const p=dt.split('-');return parseInt(p[0])===now.getFullYear()&&parseInt(p[1])===(now.getMonth()+1);});
+    const actualCosts=actualDates.map(dt=>{const r=cldMap[dt];if(!r)return 0;const inp=r.tokens||0;const out=inp*ratio;return(inp/1e6)*inRate+(out/1e6)*outRate;});
+
+    // Running total
+    let cumActual=[];let sum=0;
+    actualCosts.forEach(c=>{sum+=c;cumActual.push(sum);});
+
+    // Project remaining days
+    const projDates=[];const projCosts=[];
+    let projSum=sum;
+    for(let dd=dayOfMonth+1;dd<=daysInMonth;dd++){
+      projDates.push(String(dd).padStart(2,'0')+'/'+(now.getMonth()+1));
+      projSum+=avgDaily;
+      projCosts.push(projSum);
+    }
+
+    const actLabels=actualDates.map(dt=>{const p=dt.split('-');return p[2]+'/'+p[1];});
+    const allLabels=[...actLabels,...projDates];
+    const actData=[...cumActual,...new Array(projDates.length).fill(null)];
+    const projData=[...new Array(cumActual.length>0?cumActual.length-1:0).fill(null),cumActual.length>0?cumActual[cumActual.length-1]:0,...projCosts];
+
+    chartInstances.push(new Chart(fcCtx,{type:'line',data:{labels:allLabels,datasets:[
+      {label:'Actual',data:actData,borderColor:violet,backgroundColor:violet+'22',fill:true,tension:0.3,pointRadius:2},
+      {label:'Projected',data:projData,borderColor:cyan,borderDash:[6,4],backgroundColor:cyan+'11',fill:true,tension:0.3,pointRadius:0}
+    ]},options:{...commonOpts,plugins:{...commonOpts.plugins,tooltip:{callbacks:{label:ctx=>ctx.parsed.y!=null?'$'+ctx.parsed.y.toFixed(0):''}}},scales:{...commonOpts.scales,y:{...commonOpts.scales.y,ticks:{...commonOpts.scales.y.ticks,callback:v=>'$'+v.toLocaleString()}}}}}));
+
+    const fcLabel=document.getElementById('forecastLabel');
+    if(fcLabel)fcLabel.textContent='At this rate: ~$'+Math.round(projected).toLocaleString()+'/month';
+  }
 }
 
 function setScope(s){currentScope=s;render();}

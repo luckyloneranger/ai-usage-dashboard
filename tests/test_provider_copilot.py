@@ -36,3 +36,13 @@ def test_copilot_estimate_billing():
     cfg = Config()
     billing = provider.estimate_billing(result, fx_rate=91.99, config=cfg)
     assert isinstance(billing, list)
+
+
+def test_copilot_daily_data():
+    provider = CopilotProvider()
+    result = provider.collect(
+        cli_session_path=Path("/nonexistent"),
+        vscode_session_dirs=[FIXTURES / "copilot-sessions"],
+        vscode_state_db_paths=[],
+    )
+    assert len(result.daily) >= 1

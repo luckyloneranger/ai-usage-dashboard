@@ -242,6 +242,21 @@ def _build_template_data(result: DashboardResult, config=None) -> dict:
             "monthly": [],
         }
 
+    # --- daily data for charts ---
+    copilot_daily = []
+    if copilot_pr:
+        for key in sorted(copilot_pr.daily):
+            b = copilot_pr.daily[key]
+            copilot_daily.append({"date": key, "sessions": b.sessions, "tokens": b.tokens, "messages": b.messages})
+
+    claude_daily = []
+    claude_tokens_by_model = {}
+    if claude_pr:
+        for key in sorted(claude_pr.daily):
+            b = claude_pr.daily[key]
+            claude_daily.append({"date": key, "sessions": b.sessions, "tokens": b.tokens, "messages": b.messages, "tool_calls": b.tool_calls})
+        claude_tokens_by_model = claude_pr.metadata.get("tokens_by_model", {})
+
     return {
         "metadata": {
             "generated_at": result.generated_at.isoformat().replace("+00:00", "Z"),
@@ -266,6 +281,7 @@ def _build_template_data(result: DashboardResult, config=None) -> dict:
             "billing": copilot_billing,
             "monthly": copilot_monthly,
             "billing_monthly": copilot_billing_monthly,
+            "daily": copilot_daily,
         },
         "claude": {
             "metadata": claude_meta,
@@ -273,6 +289,8 @@ def _build_template_data(result: DashboardResult, config=None) -> dict:
             "billing": claude_billing,
             "monthly": claude_monthly,
             "billing_monthly": claude_billing_monthly,
+            "daily": claude_daily,
+            "tokens_by_model": claude_tokens_by_model,
         },
         "combined": {
             "metadata": {"note": "Combined billing"},

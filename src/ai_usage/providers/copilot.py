@@ -57,6 +57,7 @@ class CopilotProvider:
         asst_tokens = {s: 0 for s in SCOPES}
         model_counter: Counter = Counter()
         monthly_data: dict[str, dict] = {}
+        daily_data: dict[str, dict] = {}
         metadata: dict = {"sources": [], "recently_used_models": []}
         warnings: list[str] = []
 
@@ -80,13 +81,20 @@ class CopilotProvider:
                         key = month_key(ts)
                         if key not in monthly_data:
                             monthly_data[key] = _empty_monthly()
+                        day_key = ts.strftime("%Y-%m-%d") if ts else None
+                        if day_key and day_key not in daily_data:
+                            daily_data[day_key] = _empty_monthly()
                         for s in scope_names(ts):
                             session_ids[s].add(sid)
                         monthly_data[key]["session_ids"].add(sid)
+                        if day_key:
+                            daily_data[day_key]["session_ids"].add(sid)
                         if event.get("type") == "user.message":
                             for s in scope_names(ts):
                                 premium_reqs[s] += 1
                             monthly_data[key]["premium_reqs"] += 1
+                            if day_key:
+                                daily_data[day_key]["premium_reqs"] += 1
                         elif event.get("type") == "assistant.message":
                             ot = event.get("data", {}).get("outputTokens")
                             model = event.get("data", {}).get("model") or ""
@@ -97,8 +105,12 @@ class CopilotProvider:
                                 if model:
                                     model_counter[model] += 1
                             monthly_data[key]["asst_msgs"] += 1
+                            if day_key:
+                                daily_data[day_key]["asst_msgs"] += 1
                             if isinstance(ot, (int, float)):
                                 monthly_data[key]["asst_tokens"] += int(ot)
+                                if day_key:
+                                    daily_data[day_key]["asst_tokens"] += int(ot)
 
         # VS Code state DBs (session index)
         for db_path in vscode_state_db_paths:
@@ -130,9 +142,14 @@ class CopilotProvider:
                             key = month_key(ts)
                             if key not in monthly_data:
                                 monthly_data[key] = _empty_monthly()
+                            day_key = ts.strftime("%Y-%m-%d") if ts else None
+                            if day_key and day_key not in daily_data:
+                                daily_data[day_key] = _empty_monthly()
                             for s in scope_names(ts):
                                 session_ids[s].add(sid)
                             monthly_data[key]["session_ids"].add(sid)
+                            if day_key:
+                                daily_data[day_key]["session_ids"].add(sid)
             except Exception:
                 pass
 
@@ -178,6 +195,9 @@ class CopilotProvider:
                 key = month_key(base_ts)
                 if key not in monthly_data:
                     monthly_data[key] = _empty_monthly()
+                day_key = base_ts.strftime("%Y-%m-%d") if base_ts else None
+                if day_key and day_key not in daily_data:
+                    daily_data[day_key] = _empty_monthly()
 
                 if requests:
                     for req in requests:
@@ -191,10 +211,16 @@ class CopilotProvider:
                         monthly_data[key]["session_ids"].add(sid)
                         monthly_data[key]["premium_reqs"] += 1
                         monthly_data[key]["asst_msgs"] += 1
+                        if day_key:
+                            daily_data[day_key]["session_ids"].add(sid)
+                            daily_data[day_key]["premium_reqs"] += 1
+                            daily_data[day_key]["asst_msgs"] += 1
                 else:
                     for s in scope_names(base_ts):
                         session_ids[s].add(sid)
                     monthly_data[key]["session_ids"].add(sid)
+                    if day_key:
+                        daily_data[day_key]["session_ids"].add(sid)
 
         if not any(session_ids[s] for s in SCOPES):
             warnings.append("No Copilot session data found.")
@@ -221,11 +247,22 @@ class CopilotProvider:
                 favorite_model=favorite,
             )
 
+        daily = {}
+        for key in sorted(daily_data):
+            dd = daily_data[key]
+            daily[key] = UsageBucket(
+                sessions=len(dd["session_ids"]),
+                tokens=dd["asst_tokens"],
+                messages=dd["asst_msgs"],
+                favorite_model=favorite,
+            )
+
         return ProviderResult(
             provider_name=self.name,
             metadata=metadata,
             summary=summary,
             monthly=monthly,
+            daily=daily,
             billing_summary=[],
             billing_monthly=[],
             warnings=warnings,
